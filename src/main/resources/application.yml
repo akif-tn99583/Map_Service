@@ -1,3 +1,5 @@
 spring:
   application:
     name: Map_Service
+  profiles:
+    active: local
