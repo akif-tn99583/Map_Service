@@ -9,4 +9,5 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 public class MapsController {
+
 }
