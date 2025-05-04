@@ -1,4 +1,4 @@
-package com.example.map_service;
+package com.technonext.map_service;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
