@@ -1,0 +1,72 @@
+package com.technonext.map_service.service.impl;
+
+import com.technonext.map_service.dto.request.*;
+import com.technonext.map_service.dto.response.*;
+import com.technonext.map_service.service.MapService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+public class MapServiceImpl implements MapService {
+
+    @Override
+    public PlaceSearchResponse searchPlace(PlaceSearchRequest request) {
+        log.info("Called searchPlace with request: {}", request);
+        return PlaceSearchResponse.builder().build();
+    }
+
+    @Override
+    public DirectionsResponse getDirections(DirectionsRequest request) {
+        log.info("Called getDirections with request: {}", request);
+        return DirectionsResponse.builder().build();
+    }
+
+    @Override
+    public ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request) {
+        log.info("Called reverseGeocode with request: {}", request);
+        return ReverseGeocodeResponse.builder().build();
+    }
+
+    @Override
+    public DistanceMatrixResponse getDistanceMatrix(DistanceMatrixRequest request) {
+        log.info("Called getDistanceMatrix with request: {}", request);
+        return DistanceMatrixResponse.builder().build();
+    }
+
+    @Override
+    public TrafficDataResponse getTrafficData(TrafficDataRequest request) {
+        log.info("Called getTrafficData with request: {}", request);
+        return TrafficDataResponse.builder().build();
+    }
+
+    @Override
+    public RoadRestrictionsResponse getRoadRestrictions(RoadRestrictionsRequest request) {
+        log.info("Called getRoadRestrictions with request: {}", request);
+        return RoadRestrictionsResponse.builder().build();
+    }
+
+    @Override
+    public RouteOptimizationResponse optimizeRoute(RouteOptimizationRequest request) {
+        log.info("Called optimizeRoute with request: {}", request);
+        return RouteOptimizationResponse.builder().build();
+    }
+
+    @Override
+    public GeoFenceResponse getGeoFence(GeoFenceRequest request) {
+        log.info("Called getGeoFence with request: {}", request);
+        return GeoFenceResponse.builder().build();
+    }
+
+    @Override
+    public GeoFenceResponse updateGeoFence(GeoFenceUpdateRequest request) {
+        log.info("Called updateGeoFence with request: {}", request);
+        return GeoFenceResponse.builder().build();
+    }
+
+    @Override
+    public RouteProfileResponse getRouteProfile(RouteProfileRequest request) {
+        log.info("Called getRouteProfile with request: {}", request);
+        return RouteProfileResponse.builder().build();
+    }
+}
