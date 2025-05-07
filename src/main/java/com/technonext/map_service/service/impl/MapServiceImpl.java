@@ -3,6 +3,7 @@ package com.technonext.map_service.service.impl;
 import com.technonext.map_service.model.dto.request.*;
 import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.service.MapService;
+import com.technonext.map_service.service.TNMapsService;
 import com.technonext.network.TNMapSDK;
 import com.technonext.network.data.ApiError;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,7 @@ import java.util.concurrent.ExecutionException;
 @RequiredArgsConstructor
 public class MapServiceImpl implements MapService {
 
-    private final TNMapSDK tnMapSDK;
+    private final TNMapsService tnMapsService;
 
     @Override
     public PlaceSearchResponse searchPlace(PlaceSearchRequest request) {
@@ -35,38 +36,15 @@ public class MapServiceImpl implements MapService {
     public ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request) {
         log.info("Called reverseGeocode with request: {}", request);
 
-        CompletableFuture<ReverseGeocodeResponse> future = new CompletableFuture<>();
+        // todo: first check in redis
 
-        tnMapSDK.reversegeocode(request.getLat(), request.getLon(), request.getLanguage(), new TNMapSDK.ResponseCallback<com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse>() {
-            @Override
-            public void onSuccess(com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse sdkResponse) {
-                // Mapping logic
-                com.technonext.network.data.model.reversGeocode.Data data = sdkResponse.getData();
-                com.technonext.network.data.model.reversGeocode.Address sdkAddress = data.getAddress();
+        // todo: if redis returns null then call tn Maps otherwise return success
+        CompletableFuture<ReverseGeocodeResponse> tnResponse = tnMapsService.getReverseGeocode(request);
 
-                ReverseGeocodeResponse response = ReverseGeocodeResponse.builder()
-                        .formattedAddress(data.getDisplayName())
-                        .street(sdkAddress.getRoad())
-                        .city(sdkAddress.getCity())
-                        .state(sdkAddress.getState())
-                        .country(sdkAddress.getCountry())
-                        .postalCode(sdkAddress.getPostcode())
-                        .build();
+        // todo: check if data is null or not if null then go for google maps api call
 
-                future.complete(response);
-            }
+        // todo: check if data is null or not if null then go for response
 
-            @Override
-            public void onError(ApiError error) {
-                future.completeExceptionally(new RuntimeException("SDK Error: " + error.getMessage()));
-            }
-        });
-
-        try {
-            return future.get();
-        } catch (InterruptedException | ExecutionException e) {
-            throw new RuntimeException("Reverse geocoding failed: " + e.getMessage(), e);
-        }
     }
 
 
