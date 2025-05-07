@@ -1,4 +1,7 @@
 package com.technonext.map_service.service;
 
-public class MapsService {
+import org.springframework.stereotype.Service;
+
+@Service
+public interface MapsService {
 }
