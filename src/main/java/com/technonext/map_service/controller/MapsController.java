@@ -1,6 +1,7 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.constant.AppRoutes;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.response.*;
 import lombok.RequiredArgsConstructor;
 import com.technonext.map_service.service.MapService;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 public class MapsController {
-//    private final MapService mapsService;
+    private final MapService mapsService;
 
     @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
     public PlaceSearchResponse searchPlace(@RequestParam String query) {
@@ -27,9 +28,13 @@ public class MapsController {
     }
 
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
-    public ReverseGeocodeResponse reverseGeocode(@RequestParam double lat, @RequestParam double lon) {
+    public ReverseGeocodeResponse reverseGeocode(@RequestParam double lat, @RequestParam double lon, @RequestParam String language) {
         // Dummy response
-        return ReverseGeocodeResponse.builder().build();
+        return mapsService.reverseGeocode(ReverseGeocodeRequest.builder()
+                .language(language)
+                .lat(lat)
+                .lon(lon)
+                .build());
     }
 
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX)

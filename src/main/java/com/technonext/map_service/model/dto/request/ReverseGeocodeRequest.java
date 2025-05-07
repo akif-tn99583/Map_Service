@@ -8,4 +8,5 @@ import lombok.Data;
 public class ReverseGeocodeRequest {
     private double lat; // Latitude
     private double lon; // Longitude
+    private String language;
 }

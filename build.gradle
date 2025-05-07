@@ -21,6 +21,15 @@ configurations {
 
 repositories {
     mavenCentral()
+
+    maven {
+        url 'https://maven.google.com'
+    }
+    // Also add the general Google repository which contains some Firebase dependencies
+    maven {
+        url 'https://dl.google.com/dl/android/maven2/'
+    }
+
 }
 
 dependencies {
@@ -29,7 +38,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 //    implementation 'io.swagger.core.v3:swagger-models:2.2.21'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
-    implementation 'com.google.firebase:firebase-admin:10.0.0'
+//    implementation 'com.google.firebase:firebase-admin:10.0.0'
     implementation 'io.micrometer:micrometer-registry-prometheus'
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
