@@ -1,11 +1,9 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.constant.AppRoutes;
-import com.technonext.map_service.dto.response.*;
+import com.technonext.map_service.model.dto.response.*;
+import lombok.RequiredArgsConstructor;
 import com.technonext.map_service.service.MapService;
-import lombok.RequiredArgsConstructor;
-import com.technonext.map_service.service.MapsService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 public class MapsController {
+    private final MapService mapsService;
 
 //    private final MapService mapService;
 

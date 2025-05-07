@@ -1,4 +1,4 @@
-package com.technonext.map_service.model;
+package com.technonext.map_service.model.entity;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

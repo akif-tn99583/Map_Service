@@ -1,7 +1,7 @@
 package com.technonext.map_service.service;
 
-import com.technonext.map_service.dto.request.*;
-import com.technonext.map_service.dto.response.*;
+import com.technonext.map_service.model.dto.request.*;
+import com.technonext.map_service.model.dto.response.*;
 
 public interface MapService {
 

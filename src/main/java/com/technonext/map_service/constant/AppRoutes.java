@@ -2,9 +2,10 @@ package com.technonext.map_service.constant;
 
 public class AppRoutes {
 
-    public static final String ROOT_URL = "/mapservice/api/v1";
+
 
     public static class MapsController {
+        public static final String ROOT_URL = "/mapservice/api/v1";
         public static final String PLACES_SEARCH = "/places/search";
         public static final String DIRECTIONS = "/directions";
         public static final String REVERSE_GEOCODE = "/reverse-geocode";

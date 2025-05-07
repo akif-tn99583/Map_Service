@@ -1,4 +1,4 @@
-package com.technonext.map_service.dto.response;
+package com.technonext.map_service.model.dto.response;
 
 import lombok.Builder;
 import lombok.Data;

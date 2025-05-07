@@ -1,7 +1,7 @@
 package com.technonext.map_service.service.impl;
 
-import com.technonext.map_service.dto.request.*;
-import com.technonext.map_service.dto.response.*;
+import com.technonext.map_service.model.dto.request.*;
+import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.service.MapService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
