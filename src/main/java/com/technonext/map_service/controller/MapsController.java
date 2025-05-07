@@ -10,13 +10,9 @@ import org.springframework.web.bind.annotation.*;
 @Slf4j
 @RestController
 @RequiredArgsConstructor
-@RequestMapping(AppRoutes.ROOT_URL)
-@RequiredArgsConstructor
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 public class MapsController {
-    private final MapService mapsService;
-
-//    private final MapService mapService;
+//    private final MapService mapsService;
 
     @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
     public PlaceSearchResponse searchPlace(@RequestParam String query) {
@@ -77,5 +73,4 @@ public class MapsController {
         // Dummy response
         return RouteProfileResponse.builder().build();
     }
-    private final MapsService mapsService;
 }
