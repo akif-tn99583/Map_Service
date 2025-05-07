@@ -3,12 +3,17 @@ package com.technonext.map_service.service.impl;
 import com.technonext.map_service.model.dto.request.*;
 import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.service.MapService;
+import com.technonext.network.TNMapSDK;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class MapServiceImpl implements MapService {
+
+    private final TNMapSDK tnMapSDK;
 
     @Override
     public PlaceSearchResponse searchPlace(PlaceSearchRequest request) {
@@ -25,6 +30,7 @@ public class MapServiceImpl implements MapService {
     @Override
     public ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request) {
         log.info("Called reverseGeocode with request: {}", request);
+//        tnMapSDK.reversegeocode();
         return ReverseGeocodeResponse.builder().build();
     }
 
