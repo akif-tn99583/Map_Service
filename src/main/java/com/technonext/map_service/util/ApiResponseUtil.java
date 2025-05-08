@@ -1,0 +1,35 @@
+package com.technonext.map_service.util;
+
+import com.technonext.map_service.common.enums.response.InternalResponseStatus;
+import com.technonext.map_service.model.dto.response.ApiResponse;
+import com.technonext.map_service.model.dto.response.base.MetaData;
+
+
+import java.time.Instant;
+
+public class ApiResponseUtil {
+
+    public static <T> ApiResponse<T> success(String message, T data) {
+        return ApiResponse.<T>builder()
+                .status(InternalResponseStatus.SUCCESS.name())
+                .message(message)
+                .data(data)
+                .meta(buildMeta())
+                .build();
+    }
+
+    public static <T> ApiResponse<T> failure(String message, T data) {
+        return ApiResponse.<T>builder()
+                .status(InternalResponseStatus.FAILED.name())
+                .message(message)
+                .data(data)
+                .meta(buildMeta())
+                .build();
+    }
+
+    private static MetaData buildMeta() {
+        return MetaData.builder()
+                .timestamp(Instant.now().toString())
+                .build();
+    }
+}

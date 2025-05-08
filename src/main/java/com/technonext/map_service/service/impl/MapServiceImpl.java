@@ -44,7 +44,7 @@ public class MapServiceImpl implements MapService {
         // todo: check if data is null or not if null then go for google maps api call
 
         // todo: check if data is null or not if null then go for response
-
+        return tnResponse.join();
     }
 
 

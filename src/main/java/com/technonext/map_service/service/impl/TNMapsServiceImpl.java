@@ -48,10 +48,6 @@ public class TNMapsServiceImpl implements TNMapsService {
             }
         });
 
-        try {
-            return future.get();
-        } catch (InterruptedException | ExecutionException e) {
-            throw new RuntimeException("Reverse geocoding failed: " + e.getMessage(), e);
-        }
+        return future;
     }
 }

@@ -1,4 +1,4 @@
-package com.technonext.map_service.model.enums;
+package com.technonext.map_service.common.enums;
 
 public enum ProviderType {
     GOOGLE,

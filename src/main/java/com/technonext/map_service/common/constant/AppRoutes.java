@@ -1,4 +1,4 @@
-package com.technonext.map_service.constant;
+package com.technonext.map_service.common.constant;
 
 public class AppRoutes {
 

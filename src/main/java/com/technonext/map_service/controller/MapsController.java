@@ -1,11 +1,14 @@
 package com.technonext.map_service.controller;
 
-import com.technonext.map_service.constant.AppRoutes;
+import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.response.*;
-import lombok.RequiredArgsConstructor;
 import com.technonext.map_service.service.MapService;
+import com.technonext.map_service.util.ApiResponseUtil;
+
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
@@ -13,69 +16,77 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 public class MapsController {
+
     private final MapService mapsService;
 
     @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
-    public PlaceSearchResponse searchPlace(@RequestParam String query) {
+    public ResponseEntity<ApiResponse<PlaceSearchResponse>> searchPlace(@RequestParam String query) {
         // Dummy response
-        return PlaceSearchResponse.builder().build();
+        PlaceSearchResponse response = PlaceSearchResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Place search success", response));
     }
 
     @GetMapping(AppRoutes.MapsController.DIRECTIONS)
-    public DirectionsResponse getDirections(@RequestParam String from, @RequestParam String to) {
-        // Dummy response
-        return DirectionsResponse.builder().build();
+    public ResponseEntity<ApiResponse<DirectionsResponse>> getDirections(@RequestParam String from, @RequestParam String to) {
+        DirectionsResponse response = DirectionsResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Directions fetched", response));
     }
 
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
-    public ReverseGeocodeResponse reverseGeocode(@RequestParam double lat, @RequestParam double lon, @RequestParam String language) {
-        // Dummy response
-        return mapsService.reverseGeocode(ReverseGeocodeRequest.builder()
-                .language(language)
-                .lat(lat)
-                .lon(lon)
-                .build());
+    public ResponseEntity<ApiResponse<ReverseGeocodeResponse>> reverseGeocode(@RequestParam double lat,
+                                                                              @RequestParam double lon,
+                                                                              @RequestParam String language) {
+        ReverseGeocodeResponse response = mapsService.reverseGeocode(
+                ReverseGeocodeRequest.builder()
+                        .lat(lat)
+                        .lon(lon)
+                        .language(language)
+                        .build()
+        );
+        return ResponseEntity.ok(ApiResponseUtil.success("Reverse geocode successful", response));
     }
 
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX)
-    public DistanceMatrixResponse distanceMatrix(@RequestParam String[] origins, @RequestParam String[] destinations) {
-        // Dummy response
-        return DistanceMatrixResponse.builder().build();
+    public ResponseEntity<ApiResponse<DistanceMatrixResponse>> distanceMatrix(@RequestParam String[] origins,
+                                                                              @RequestParam String[] destinations) {
+        DistanceMatrixResponse response = DistanceMatrixResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Distance matrix calculated", response));
     }
 
     @GetMapping(AppRoutes.MapsController.TRAFFIC_DATA)
-    public TrafficDataResponse trafficData(@RequestParam String routeId) {
-        // Dummy response
-        return TrafficDataResponse.builder().build();
+    public ResponseEntity<ApiResponse<TrafficDataResponse>> trafficData(@RequestParam String routeId) {
+        TrafficDataResponse response = TrafficDataResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Traffic data retrieved", response));
     }
 
     @GetMapping(AppRoutes.MapsController.ROAD_RESTRICTIONS)
-    public RoadRestrictionsResponse roadRestrictions(@RequestParam String areaCode) {
-        // Dummy response
-        return RoadRestrictionsResponse.builder().build();
+    public ResponseEntity<ApiResponse<RoadRestrictionsResponse>> roadRestrictions(@RequestParam String areaCode) {
+        RoadRestrictionsResponse response = RoadRestrictionsResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Road restrictions loaded", response));
     }
 
     @GetMapping(AppRoutes.MapsController.ROUTE_OPTIMIZATION)
-    public RouteOptimizationResponse optimizeRoute(@RequestParam String[] waypoints) {
-        // Dummy response
-        return RouteOptimizationResponse.builder().build();
+    public ResponseEntity<ApiResponse<RouteOptimizationResponse>> optimizeRoute(@RequestParam String[] waypoints) {
+        RouteOptimizationResponse response = RouteOptimizationResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Route optimization complete", response));
     }
 
     @GetMapping(AppRoutes.MapsController.GEO_FENCE)
-    public GeoFenceResponse getGeoFence(@RequestParam String regionId) {
-        // Dummy response
-        return GeoFenceResponse.builder().build();
+    public ResponseEntity<ApiResponse<GeoFenceResponse>> getGeoFence(@RequestParam String regionId) {
+        GeoFenceResponse response = GeoFenceResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Geo-fence fetched", response));
     }
 
     @PatchMapping(AppRoutes.MapsController.GEO_FENCE)
-    public GeoFenceResponse updateGeoFence(@RequestBody String geoJson) {
-        // Dummy response
-        return GeoFenceResponse.builder().build();
+    public ResponseEntity<ApiResponse<GeoFenceResponse>> updateGeoFence(@RequestBody String geoJson) {
+        GeoFenceResponse response = GeoFenceResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Geo-fence updated", response));
     }
 
     @GetMapping(AppRoutes.MapsController.ROUTE_PROFILE)
-    public RouteProfileResponse getRouteProfile(@RequestParam String pickup, @RequestParam String destination) {
-        // Dummy response
-        return RouteProfileResponse.builder().build();
+    public ResponseEntity<ApiResponse<RouteProfileResponse>> getRouteProfile(@RequestParam String pickup,
+                                                                             @RequestParam String destination) {
+        RouteProfileResponse response = RouteProfileResponse.builder().build();
+        return ResponseEntity.ok(ApiResponseUtil.success("Route profile generated", response));
     }
 }
