@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.concurrent.ExecutionException;
+
 @Slf4j
 @RestController
 @RequiredArgsConstructor
@@ -35,7 +37,7 @@ public class MapsController {
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
     public ResponseEntity<ApiResponse<ReverseGeocodeResponse>> reverseGeocode(@RequestParam double lat,
                                                                               @RequestParam double lon,
-                                                                              @RequestParam String language) {
+                                                                              @RequestParam String language) throws ExecutionException, InterruptedException {
         ReverseGeocodeResponse response = mapsService.reverseGeocode(
                 ReverseGeocodeRequest.builder()
                         .lat(lat)

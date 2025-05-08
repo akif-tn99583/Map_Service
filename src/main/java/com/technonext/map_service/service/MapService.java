@@ -3,13 +3,15 @@ package com.technonext.map_service.service;
 import com.technonext.map_service.model.dto.request.*;
 import com.technonext.map_service.model.dto.response.*;
 
+import java.util.concurrent.ExecutionException;
+
 public interface MapService {
 
     PlaceSearchResponse searchPlace(PlaceSearchRequest request);
 
     DirectionsResponse getDirections(DirectionsRequest request);
 
-    ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request);
+    ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request) throws ExecutionException, InterruptedException;
 
     DistanceMatrixResponse getDistanceMatrix(DistanceMatrixRequest request);
 

@@ -1,5 +1,8 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.exception.BadRequestAlertException;
+import com.technonext.map_service.exception.ProviderParsingException;
+import com.technonext.map_service.exception.ProviderUnavailableException;
 import com.technonext.map_service.model.dto.request.*;
 import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.service.MapService;
@@ -8,7 +11,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 @Slf4j
 @Service
@@ -31,18 +36,33 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public ReverseGeocodeResponse reverseGeocode(ReverseGeocodeRequest request) {
-        log.info("Called reverseGeocode with request: {}", request);
+        log.info("Reverse geocode requested: {}", request);
 
-        // todo: first check in redis
+        // 1. Check Redis (not shown)
+//        Optional<ReverseGeocodeResponse> cached = cacheManager.getReverseGeocode(request);
+//        if (cached.isPresent()) {
+//            return cached.get();
+//        }
 
-        // todo: if redis returns null then call tn Maps otherwise return success
-        CompletableFuture<ReverseGeocodeResponse> tnResponse = tnMapsService.getReverseGeocode(request);
+        // 2. Try TNMaps
+        Optional<ReverseGeocodeResponse> tnResult = tnMapsService.getReverseGeocode(request).join(); // You can `.get()` too
+        if (tnResult.isPresent()) {
+            return tnResult.get(); // optionally also cache this
+        }
 
-        // todo: check if data is null or not if null then go for google maps api call
+        // 3. Try GoogleMaps (if implemented)
+//        Optional<ReverseGeocodeResponse> googleResult = googleMapsService.getReverseGeocode(request).join();
+//        if (googleResult.isPresent()) {
+//            return googleResult.get(); // optionally also cache this
+//        }
 
-        // todo: check if data is null or not if null then go for response
-        return tnResponse.join();
+        // 4. Return fallback response
+        log.warn("No provider could reverse geocode: {}", request);
+        return ReverseGeocodeResponse.builder()
+                .formattedAddress("Unknown location")
+                .build();
     }
+
 
 
     @Override
