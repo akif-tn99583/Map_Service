@@ -1,6 +1,7 @@
 package com.technonext.map_service.websocket;
 
-import com.technonext.map_service.common.constant.enums.WebSocketMessageType;
+
+import com.technonext.map_service.common.enums.WebSocketMessageType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

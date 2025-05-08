@@ -1,4 +1,4 @@
-package com.technonext.map_service.common.constant.enums;
+package com.technonext.map_service.common.enums;
 
 public enum WebSocketMessageType {
     ROUTE_UPDATE,
