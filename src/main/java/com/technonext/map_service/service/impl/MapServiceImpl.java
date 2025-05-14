@@ -15,13 +15,17 @@ import java.util.function.Function;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class MapServiceImpl implements MapService {
+public class MapServiceImpl implements MapService {//Todo: move plain texts to constants file
 
     private final TNMapService tnMapService;
 
     @Override
     public CompletableFuture<ApiResponse<?>> getReverseGeocode(double lat, double lon, String language) {
-        return wrapProviderResponse(
+        // TODO: First try local database when implemented
+        // Try to get data from local database
+
+        // Then try TN Map SDK
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
                 tnMapService.reverseGeocode(lat, lon, language),
                 response -> {
                     log.info("Successfully retrieved reverse geocode from TN Map SDK for lat={}, lon={}", lat, lon);
@@ -29,10 +33,147 @@ public class MapServiceImpl implements MapService {
                 },
                 ex -> {
                     log.warn("TN Map SDK failed for reverse geocoding lat={}, lon={}: {}", lat, lon, ex.getMessage());
-                    return ApiResponseUtil.failure("Location information unavailable", null);
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
                 }
         );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // TODO: Try Google Maps when implemented
+
+            // If all providers failed or aren't implemented, return a failure response
+            return CompletableFuture.completedFuture(
+                    ApiResponseUtil.failure("Location information unavailable", null)
+            );
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in reverse geocode service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
     }
+
+    // Other methods follow the same pattern
+
+    @Override
+    public CompletableFuture<ApiResponse<?>> getGeocode(String query, String language, int limit) {
+        // TODO: First try local database when implemented
+
+        // Then try TN Map SDK
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
+                tnMapService.geocode(query, language, limit),
+                response -> {
+                    log.info("Successfully retrieved geocode from TN Map SDK for query={}", query);
+                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+                },
+                ex -> {
+                    log.warn("TN Map SDK failed for geocoding query={}: {}", query, ex.getMessage());
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
+                }
+        );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // TODO: Try Google Maps when implemented
+
+            // If all providers failed or aren't implemented, return a failure response
+            return CompletableFuture.completedFuture(
+                    ApiResponseUtil.failure("Location information unavailable", null)
+            );
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in geocode service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
+    }
+
+    @Override
+    public CompletableFuture<ApiResponse<?>> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        // TODO: First try local database when implemented
+
+        // Then try TN Map SDK
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
+                tnMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
+                response -> {
+                    log.info("Successfully retrieved distance matrix from TN Map SDK for from=({},{}), to=({},{}), mode={}",
+                            fromLat, fromLon, toLat, toLon, mode);
+                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+                },
+                ex -> {
+                    log.warn("TN Map SDK failed for distance matrix from=({},{}), to=({},{}), mode={}: {}",
+                            fromLat, fromLon, toLat, toLon, mode, ex.getMessage());
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
+                }
+        );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // TODO: Try Google Maps when implemented
+
+            // If all providers failed or aren't implemented, return a failure response
+            return CompletableFuture.completedFuture(
+                    ApiResponseUtil.failure("Distance information unavailable", null)
+            );
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in distance matrix service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
+    }
+
+    @Override
+    public CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        // TODO: First try local database when implemented
+
+        // Then try TN Map SDK
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
+                tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
+                response -> {
+                    log.info("Successfully retrieved distance matrix details from TN Map SDK for from=({},{}), to=({},{}), mode={}",
+                            fromLat, fromLon, toLat, toLon, mode);
+                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+                },
+                ex -> {
+                    log.warn("TN Map SDK failed for distance matrix details from=({},{}), to=({},{}), mode={}: {}",
+                            fromLat, fromLon, toLat, toLon, mode, ex.getMessage());
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
+                }
+        );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // TODO: Try Google Maps when implemented
+
+            // If all providers failed or aren't implemented, return a failure response
+            return CompletableFuture.completedFuture(
+                    ApiResponseUtil.failure("Distance matrix details unavailable", null)
+            );
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in distance matrix details service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
+    }
+
 
     // Helper method to handle type conversion
     private <T> CompletableFuture<ApiResponse<?>> wrapProviderResponse(
@@ -43,27 +184,6 @@ public class MapServiceImpl implements MapService {
         return providerFuture
                 .thenApply(successHandler)
                 .exceptionally(errorHandler)
-                .thenApply(response -> (ApiResponse<?>) response);
+                .thenApply(response -> response);
     }
-
-    // Other methods follow the same pattern
-    @Override
-    public CompletableFuture<ApiResponse<?>> getGeocode(String query, String language, int limit) {
-        // Will implement after confirming first method
-        return CompletableFuture.completedFuture(
-                (ApiResponse<?>) ApiResponseUtil.failure("Method not implemented yet", null)
-        );
-    }
-
-    @Override
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        return null;
-    }
-
-    @Override
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        return null;
-    }
-
-    // Similar implementations for other methods...
 }
