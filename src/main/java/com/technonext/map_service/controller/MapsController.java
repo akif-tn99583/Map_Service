@@ -1,9 +1,12 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
-import com.technonext.map_service.model.dto.response.ApiResponse;
 import com.technonext.map_service.service.MapService;
-
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,53 +20,76 @@ import java.util.concurrent.CompletableFuture;
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
 @RequiredArgsConstructor
 @Slf4j
+@Tag(name = "Map Service API", description = "Endpoints for map-related services powered by TNMaps SDK with multiple provider fallbacks")
 public class MapsController {
 
     private final MapService mapService;
 
+    @Operation(summary = "Reverse Geocoding", description = "Convert latitude and longitude to a readable address.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful reverse geocode"),
+            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
-    public CompletableFuture<ApiResponse<?>> reverseGeocode(
-            @RequestParam double lat,
-            @RequestParam double lon,
-            @RequestParam(defaultValue = "en") String language) {
+    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> reverseGeocode(
+            @Parameter(description = "Latitude", example = "23.8103") @RequestParam double lat,
+            @Parameter(description = "Longitude", example = "90.4125") @RequestParam double lon,
+            @Parameter(description = "Language code (ISO 639-1)", example = "en") @RequestParam(defaultValue = "en") String language) {
 
-        log.info("Reverse geocode request received for lat={}, lon={}, language={}", lat, lon, language);
+        log.info("Reverse geocode: lat={}, lon={}, language={}", lat, lon, language);
         return mapService.getReverseGeocode(lat, lon, language);
     }
 
+    @Operation(summary = "Geocoding", description = "Convert text queries to coordinates.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful geocode"),
+            @ApiResponse(responseCode = "400", description = "Invalid query"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
     @GetMapping(AppRoutes.MapsController.GEOCODE)
-    public CompletableFuture<ApiResponse<?>> geocode(
-            @RequestParam String query,
-            @RequestParam(defaultValue = "en") String language,
-            @RequestParam(defaultValue = "5") int limit) {
+    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> geocode(
+            @Parameter(description = "Search query", example = "Gulshan, Dhaka") @RequestParam String query,
+            @Parameter(description = "Language code", example = "en") @RequestParam(defaultValue = "en") String language,
+            @Parameter(description = "Result limit", example = "5") @RequestParam(defaultValue = "5") int limit) {
 
-        log.info("Geocode request received for query={}, language={}, limit={}", query, language, limit);
+        log.info("Geocode: query={}, language={}, limit={}", query, language, limit);
         return mapService.getGeocode(query, language, limit);
     }
 
+    @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful distance matrix"),
+            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX)
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrix(
-            @RequestParam double fromLat,
-            @RequestParam double fromLon,
-            @RequestParam double toLat,
-            @RequestParam double toLon,
-            @RequestParam(defaultValue = "driving") String mode) {
+    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> getDistanceMatrix(
+            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
+            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
+            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
+            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
+            @Parameter(description = "Travel mode", example = "driving") @RequestParam(defaultValue = "driving") String mode) {
 
-        log.info("Distance matrix request received for from=({},{}), to=({},{}), mode={}",
-                fromLat, fromLon, toLat, toLon, mode);
+        log.info("Distance matrix: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
         return mapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode);
     }
 
+    @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful detailed matrix"),
+            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(
-            @RequestParam double fromLat,
-            @RequestParam double fromLon,
-            @RequestParam double toLat,
-            @RequestParam double toLon,
-            @RequestParam(defaultValue = "driving") String mode) {
+    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> getDistanceMatrixDetails(
+            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
+            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
+            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
+            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
+            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "driving") String mode) {
 
-        log.info("Distance matrix details request received for from=({},{}), to=({},{}), mode={}",
-                fromLat, fromLon, toLat, toLon, mode);
+        log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
         return mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
     }
 }
