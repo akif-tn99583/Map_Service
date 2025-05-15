@@ -28,8 +28,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     @Override
     public CompletableFuture<GoogleMapDtos.GeocodingResponse> geocode(String query, String language, int limit) {
         return webClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path(PLACE_SEARCH_URL)
+                .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
                         .queryParam("query", query)
                         .queryParam("language", language)
                         .queryParam("key", apiKey)
@@ -49,8 +48,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     public CompletableFuture<GoogleMapDtos.GeocodingResponse> reverseGeocode(double lat, double lon, String language) {
         String latlng = lat + "," + lon;
         return webClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path(GEOCODE_URL)
+                .uri(GEOCODE_URL, uriBuilder -> uriBuilder
                         .queryParam("latlng", latlng)
                         .queryParam("language", language)
                         .queryParam("key", apiKey)
@@ -66,8 +64,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         String destinations = toLat + "," + toLon;
 
         return webClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path(DISTANCE_MATRIX_URL)
+                .uri(DISTANCE_MATRIX_URL, uriBuilder -> uriBuilder
                         .queryParam("origins", origins)
                         .queryParam("destinations", destinations)
                         .queryParam("mode", mode)
@@ -84,8 +81,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         String destination = toLat + "," + toLon;
 
         return webClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path(DIRECTIONS_URL)
+                .uri(DIRECTIONS_URL, uriBuilder -> uriBuilder
                         .queryParam("origin", origin)
                         .queryParam("destination", destination)
                         .queryParam("mode", mode)
