@@ -2,6 +2,11 @@ tn-maps:
   api-key: ${API_KEY:bADtT-C4PJEMzjF9i0Zpc7X6jBGn2WcsubWxGElnUcOnLeLg5-VglKzFMdah7tyYoh01cO8THxG_LtFy0uaUlQ}
   package-name: ${PACKAGE_NAME:technonext.com}
 
+google:
+  maps:
+    api-key: ${API_KEY:AIzaSyABYoYOW6o5qTj-9scLQtR-xhUA0wnK6kE}
+
+
 server:
   port: 8081
 

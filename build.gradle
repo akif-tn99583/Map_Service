@@ -55,6 +55,8 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
 
+    implementation group: 'com.google.maps', name: 'google-maps-services', version: '2.2.0'
+
 }
 
 tasks.named('test') {

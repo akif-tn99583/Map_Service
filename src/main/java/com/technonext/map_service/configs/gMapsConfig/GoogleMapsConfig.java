@@ -1,31 +1,26 @@
-//package com.technonext.map_service.configs.gMapsConfig;
-//
-//import org.springframework.beans.factory.annotation.Value;
-//import org.springframework.context.annotation.Bean;
-//import org.springframework.context.annotation.Configuration;
-//import org.springframework.web.client.RestTemplate;
-//
-//@Configuration
-//public class GoogleMapsConfig {
-//
-//    @Value("${google.maps.api.key}")
-//    private String googleMapsApiKey;
-//
-//    @Value("${google.maps.api.url}")
-//    private String googleMapsApiUrl;
-//
-//    @Bean
-//    public RestTemplate restTemplate() {
-//        return new RestTemplate();
-//    }
-//
-//    @Bean
-//    public String googleMapsApiKey() {
-//        return googleMapsApiKey;
-//    }
-//
-//    @Bean
-//    public String googleMapsApiUrl() {
-//        return googleMapsApiUrl;
-//    }
-//}
+package com.technonext.map_service.configs.gMapsConfig;
+
+import com.google.maps.GeoApiContext;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.concurrent.TimeUnit;
+
+@Configuration
+public class GoogleMapsConfig {
+
+    @Value("${google.maps.api-key}")
+    private String apiKey;
+
+    @Bean
+    public GeoApiContext geoApiContext() {
+        return new GeoApiContext.Builder()
+                .apiKey(apiKey)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .maxRetries(3)
+                .queryRateLimit(10)
+                .build();
+    }
+}

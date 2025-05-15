@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.PlaceSearchResponse;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.network.TNMapSDK;
 import com.technonext.network.data.ApiError;
@@ -40,6 +41,23 @@ public class TNMapServiceImpl implements TNMapService {
     @Override
     public CompletableFuture<DistanceMatrixDetailsResponse> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         return callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
+    }
+
+
+    @Override
+    public CompletableFuture<PlaceSearchResponse> searchPlaces(String query, String language, int limit) {
+        log.warn("TNMap SDK does not support searchPlaces yet. Feature coming soon.");
+        CompletableFuture<PlaceSearchResponse> future = new CompletableFuture<>();
+        future.completeExceptionally(new ServiceException("Feature not implemented in TNMap SDK"));
+        return future;
+    }
+
+    @Override
+    public CompletableFuture<PlaceSearchResponse> searchPlacesNearby(String query, double lat, double lon, int radius, String language, int limit) {
+        log.warn("TNMap SDK does not support searchPlacesNearby yet. Feature coming soon.");
+        CompletableFuture<PlaceSearchResponse> future = new CompletableFuture<>();
+        future.completeExceptionally(new ServiceException("Feature not implemented in TNMap SDK"));
+        return future;
     }
 
     private <T> CompletableFuture<T> callSdk(Consumer<TNMapSDK.ResponseCallback<T>> sdkMethod) {

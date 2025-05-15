@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.model.dto.response.ApiResponse;
+import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.ApiResponseUtil;
@@ -18,6 +19,8 @@ import java.util.function.Function;
 public class MapServiceImpl implements MapService {//Todo: move plain texts to constants file
 
     private final TNMapService tnMapService;
+
+    private final GoogleMapService googleMapService;
 
     @Override
     public CompletableFuture<ApiResponse<?>> getReverseGeocode(double lat, double lon, String language) {
@@ -170,6 +173,98 @@ public class MapServiceImpl implements MapService {//Todo: move plain texts to c
             );
         }).exceptionally(ex -> {
             log.error("Unexpected error in distance matrix details service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
+    }
+
+    @Override
+    public CompletableFuture<ApiResponse<?>> searchPlaces(String query, String language, int limit) {
+        // TODO: First try local database when implemented
+        // Local database implementation would go here
+
+        // Try TN Map SDK (it will automatically fail with our dummy implementation)
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
+                tnMapService.searchPlaces(query, language, limit),
+                response -> {
+                    log.info("Successfully retrieved places from TN Map SDK for query={}", query);
+                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+                },
+                ex -> {
+                    log.warn("TN Map SDK failed for places search query={}: {}", query, ex.getMessage());
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
+                }
+        );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // Use Google Maps as fallback
+            return googleMapService.searchPlaces(query, language, limit)
+                    .handle((response, throwable) -> {
+                        if (throwable != null) {
+                            log.error("Google Maps failed for places search query={}: {}",
+                                    query, throwable.getMessage());
+                            return ApiResponseUtil.failure("Place search information unavailable", null);
+                        } else {
+                            log.info("Successfully retrieved places from Google Maps for query={}", query);
+                            return ApiResponseUtil.success("Data retrieved from Google Maps", response);
+                        }
+                    });
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in place search service", ex);
+            return ApiResponseUtil.failure("An error occurred while processing your request", null);
+        });
+    }
+
+    @Override
+    public CompletableFuture<ApiResponse<?>> searchPlacesNearby(
+            String query, double lat, double lon, int radius, String language, int limit) {
+        // TODO: First try local database when implemented
+        // Local database implementation would go here
+
+        // Try TN Map SDK (it will automatically fail with our dummy implementation)
+        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
+                tnMapService.searchPlacesNearby(query, lat, lon, radius, language, limit),
+                response -> {
+                    log.info("Successfully retrieved nearby places from TN Map SDK for query={} near ({},{})",
+                            query, lat, lon);
+                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+                },
+                ex -> {
+                    log.warn("TN Map SDK failed for nearby places search query={} near ({},{}): {}",
+                            query, lat, lon, ex.getMessage());
+                    // Don't return failure here, try the next provider instead
+                    return null; // This will be ignored as we're handling errors in the next step
+                }
+        );
+
+        // Handle the case where TN Map SDK fails
+        return tnMapResult.thenCompose(result -> {
+            if (result != null) {
+                // TN Map SDK succeeded
+                return CompletableFuture.completedFuture(result);
+            }
+
+            // Use Google Maps as fallback
+            return googleMapService.searchPlacesNearby(query, lat, lon, radius, language, limit)
+                    .handle((response, throwable) -> {
+                        if (throwable != null) {
+                            log.error("Google Maps failed for nearby places search query={} near ({},{}): {}",
+                                    query, lat, lon, throwable.getMessage());
+                            return ApiResponseUtil.failure("Nearby place search information unavailable", null);
+                        } else {
+                            log.info("Successfully retrieved nearby places from Google Maps for query={} near ({},{})",
+                                    query, lat, lon);
+                            return ApiResponseUtil.success("Data retrieved from Google Maps", response);
+                        }
+                    });
+        }).exceptionally(ex -> {
+            log.error("Unexpected error in nearby place search service", ex);
             return ApiResponseUtil.failure("An error occurred while processing your request", null);
         });
     }
