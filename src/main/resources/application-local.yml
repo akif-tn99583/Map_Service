@@ -4,7 +4,7 @@ tn-maps:
 
 google:
   maps:
-    api-key: ${API_KEY:AIzaSyABYoYOW6o5qTj-9scLQtR-xhUA0wnK6kE}
+    api-key: ${API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
 
 
 server:

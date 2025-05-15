@@ -17,10 +17,11 @@ public class GoogleMapsConfig {
     public GeoApiContext geoApiContext() {
         return new GeoApiContext.Builder()
                 .apiKey(apiKey)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
+                .connectTimeout(2, TimeUnit.SECONDS)
+                .readTimeout(2, TimeUnit.SECONDS)
+                .writeTimeout(2, TimeUnit.SECONDS)
+                .retryTimeout(2, TimeUnit.SECONDS)
                 .maxRetries(3)
-                .queryRateLimit(10)
                 .build();
     }
 }
