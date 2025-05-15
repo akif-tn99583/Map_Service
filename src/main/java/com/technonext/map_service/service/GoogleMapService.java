@@ -1,44 +1,59 @@
 package com.technonext.map_service.service;
 
-import com.technonext.map_service.model.dto.response.PlaceSearchResponse;
 import com.technonext.map_service.model.googleDtos.GoogleMapDtos;
 
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Interface for Google Maps service with custom DTOs
+ * Google Maps service for geocoding, reverse geocoding, and routing.
  */
 public interface GoogleMapService {
-    /**
-     * Reverse geocode a location using Google Maps
-     */
-    CompletableFuture<com.technonext.map_service.model.googleDtos.GoogleMapDtos.GeocodingResponse> reverseGeocode(double lat, double lon, String language);
 
     /**
-     * Geocode a query string using Google Maps
+     * Perform geocoding using a text address/query.
+     *
+     * @param query    Address or place name
+     * @param language Language code (e.g. "en")
+     * @param limit    Max number of results
+     * @return CompletableFuture with GeocodingResponse
      */
-    CompletableFuture<com.technonext.map_service.model.googleDtos.GoogleMapDtos.GeocodingResponse> geocode(String query, String language, int limit);
+    CompletableFuture<GoogleMapDtos.GeocodingResponse> geocode(String query, String language, int limit);
 
     /**
-     * Get distance matrix between two points using Google Maps
+     * Perform reverse geocoding using latitude and longitude.
+     *
+     * @param lat      Latitude
+     * @param lon      Longitude
+     * @param language Language code (e.g. "en")
+     * @return CompletableFuture with GeocodingResponse
      */
-    CompletableFuture<com.technonext.map_service.model.googleDtos.GoogleMapDtos.DistanceResponse> getDistanceMatrix(
-            double fromLat, double fromLon, double toLat, double toLon, String mode);
+    CompletableFuture<GoogleMapDtos.GeocodingResponse> reverseGeocode(double lat, double lon, String language);
 
     /**
-     * Get detailed distance matrix between two points using Google Maps
+     * Get simple distance and duration between two points.
+     *
+     * @param fromLat Latitude of origin
+     * @param fromLon Longitude of origin
+     * @param toLat   Latitude of destination
+     * @param toLon   Longitude of destination
+     * @param mode    Travel mode (driving, walking, bicycling, transit)
+     * @return CompletableFuture with DistanceResponse
      */
-    CompletableFuture<com.technonext.map_service.model.googleDtos.GoogleMapDtos.DirectionsResponse> getDistanceMatrixDetails(
-            double fromLat, double fromLon, double toLat, double toLon, String mode);
+    CompletableFuture<GoogleMapDtos.DistanceResponse> getDistanceMatrix(
+            double fromLat, double fromLon, double toLat, double toLon, String mode
+    );
 
     /**
-     * Search for places using text query
+     * Get detailed directions between two points.
+     *
+     * @param fromLat Latitude of origin
+     * @param fromLon Longitude of origin
+     * @param toLat   Latitude of destination
+     * @param toLon   Longitude of destination
+     * @param mode    Travel mode (driving, walking, bicycling, transit)
+     * @return CompletableFuture with DirectionsResponse
      */
-    CompletableFuture<PlaceSearchResponse> searchPlaces(String query, String language, int limit);
-
-    /**
-     * Search for places using text query with location bias
-     */
-    CompletableFuture<PlaceSearchResponse> searchPlacesNearby(
-            String query, double lat, double lon, int radius, String language, int limit);
+    CompletableFuture<GoogleMapDtos.DirectionsResponse> getDistanceMatrixDetails(
+            double fromLat, double fromLon, double toLat, double toLon, String mode
+    );
 }

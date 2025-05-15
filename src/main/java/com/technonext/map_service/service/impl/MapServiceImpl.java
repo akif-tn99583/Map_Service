@@ -16,269 +16,99 @@ import java.util.function.Function;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class MapServiceImpl implements MapService {//Todo: move plain texts to constants file
+public class MapServiceImpl implements MapService {
 
     private final TNMapService tnMapService;
-
     private final GoogleMapService googleMapService;
 
     @Override
     public CompletableFuture<ApiResponse<?>> getReverseGeocode(double lat, double lon, String language) {
         // TODO: First try local database when implemented
-        // Try to get data from local database
 
-        // Then try TN Map SDK
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.reverseGeocode(lat, lon, language),
-                response -> {
-                    log.info("Successfully retrieved reverse geocode from TN Map SDK for lat={}, lon={}", lat, lon);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for reverse geocoding lat={}, lon={}: {}", lat, lon, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
-
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
-            }
-
-            // TODO: Try Google Maps when implemented
-
-            // If all providers failed or aren't implemented, return a failure response
-            return CompletableFuture.completedFuture(
-                    ApiResponseUtil.failure("Location information unavailable", null)
-            );
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in reverse geocode service", ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
+        return tryChain(
+                () -> tnMapService.reverseGeocode(lat, lon, language),
+                () -> googleMapService.reverseGeocode(lat, lon, language),
+                "reverse geocode", lat, lon);
     }
-
-    // Other methods follow the same pattern
 
     @Override
     public CompletableFuture<ApiResponse<?>> getGeocode(String query, String language, int limit) {
         // TODO: First try local database when implemented
 
-        // Then try TN Map SDK
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.geocode(query, language, limit),
-                response -> {
-                    log.info("Successfully retrieved geocode from TN Map SDK for query={}", query);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for geocoding query={}: {}", query, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
-
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
-            }
-
-            // TODO: Try Google Maps when implemented
-
-            // If all providers failed or aren't implemented, return a failure response
-            return CompletableFuture.completedFuture(
-                    ApiResponseUtil.failure("Location information unavailable", null)
-            );
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in geocode service", ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
+        return tryChain(
+                () -> tnMapService.geocode(query, language, limit),
+                () -> googleMapService.geocode(query, language, limit),
+                "geocode", query);
     }
 
     @Override
     public CompletableFuture<ApiResponse<?>> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         // TODO: First try local database when implemented
 
-        // Then try TN Map SDK
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
-                response -> {
-                    log.info("Successfully retrieved distance matrix from TN Map SDK for from=({},{}), to=({},{}), mode={}",
-                            fromLat, fromLon, toLat, toLon, mode);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for distance matrix from=({},{}), to=({},{}), mode={}: {}",
-                            fromLat, fromLon, toLat, toLon, mode, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
-
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
-            }
-
-            // TODO: Try Google Maps when implemented
-
-            // If all providers failed or aren't implemented, return a failure response
-            return CompletableFuture.completedFuture(
-                    ApiResponseUtil.failure("Distance information unavailable", null)
-            );
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in distance matrix service", ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
+        return tryChain(
+                () -> tnMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
+                () -> googleMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
+                "distance matrix", fromLat, fromLon, toLat, toLon);
     }
 
     @Override
     public CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         // TODO: First try local database when implemented
 
-        // Then try TN Map SDK
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
-                response -> {
-                    log.info("Successfully retrieved distance matrix details from TN Map SDK for from=({},{}), to=({},{}), mode={}",
-                            fromLat, fromLon, toLat, toLon, mode);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for distance matrix details from=({},{}), to=({},{}), mode={}: {}",
-                            fromLat, fromLon, toLat, toLon, mode, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
+        return tryChain(
+                () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
+                () -> googleMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
+                "distance matrix details", fromLat, fromLon, toLat, toLon);
+    }
 
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
+    /**
+     * Helper method to attempt TN Map Service, fallback to Google Map Service.
+     * Logs success and failure and wraps responses using ApiResponseUtil.
+     *
+     * @param tnMapCall supplier for TN Map service call
+     * @param googleMapCall supplier for Google Maps service call
+     * @param operationName descriptive name of the operation for logging
+     * @param params optional parameters for logging context
+     * @return CompletableFuture with ApiResponse result
+     */
+    private CompletableFuture<ApiResponse<?>> tryChain(
+            java.util.function.Supplier<CompletableFuture<?>> tnMapCall,
+            java.util.function.Supplier<CompletableFuture<?>> googleMapCall,
+            String operationName,
+            Object... params) {
+
+        CompletableFuture<?> tnFuture = tnMapCall.get();
+
+        return tnFuture.handle((response, throwable) -> {
+            if (throwable == null && response != null) {
+                log.info("Successfully retrieved {} data from TN Map SDK for params={}", operationName, params);
+                return ApiResponseUtil.success("Data retrieved from TN Maps", response);
+            } else {
+                if (throwable != null) {
+                    log.warn("TN Map SDK failed for {} with params={} : {}", operationName, params, throwable.getMessage());
+                } else {
+                    log.warn("TN Map SDK returned null for {} with params={}", operationName, params);
+                }
+                return null;
+            }
+        }).thenCompose(tnResponse -> {
+            if (tnResponse != null) {
+                return CompletableFuture.completedFuture((ApiResponse<?>) tnResponse);
             }
 
-            // TODO: Try Google Maps when implemented
-
-            // If all providers failed or aren't implemented, return a failure response
-            return CompletableFuture.completedFuture(
-                    ApiResponseUtil.failure("Distance matrix details unavailable", null)
-            );
+            return googleMapCall.get().handle((response, throwable) -> {
+                if (throwable != null || response == null) {
+                    log.error("Google Maps failed for {} with params={} : {}", operationName, params,
+                            throwable != null ? throwable.getMessage() : "null response");
+                    return ApiResponseUtil.failure(operationName + " information unavailable", null);
+                }
+                log.info("Successfully retrieved {} data from Google Maps for params={}", operationName, params);
+                return ApiResponseUtil.success("Data retrieved from Google Maps", response);
+            });
         }).exceptionally(ex -> {
-            log.error("Unexpected error in distance matrix details service", ex);
+            log.error("Unexpected error in {} service for params={}", operationName, params, ex);
             return ApiResponseUtil.failure("An error occurred while processing your request", null);
         });
     }
 
-    @Override
-    public CompletableFuture<ApiResponse<?>> searchPlaces(String query, String language, int limit) {
-        // TODO: First try local database when implemented
-        // Local database implementation would go here
-
-        // Try TN Map SDK (it will automatically fail with our dummy implementation)
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.searchPlaces(query, language, limit),
-                response -> {
-                    log.info("Successfully retrieved places from TN Map SDK for query={}", query);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for places search query={}: {}", query, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
-
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
-            }
-
-            // Use Google Maps as fallback
-            return googleMapService.searchPlaces(query, language, limit)
-                    .handle((response, throwable) -> {
-                        if (throwable != null) {
-                            log.error("Google Maps failed for places search query={}: {}",
-                                    query, throwable.getMessage());
-                            return ApiResponseUtil.failure("Place search information unavailable", null);
-                        } else {
-                            log.info("Successfully retrieved places from Google Maps for query={}", query);
-                            return ApiResponseUtil.success("Data retrieved from Google Maps", response);
-                        }
-                    });
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in place search service", ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
-    }
-
-    @Override
-    public CompletableFuture<ApiResponse<?>> searchPlacesNearby(
-            String query, double lat, double lon, int radius, String language, int limit) {
-        // TODO: First try local database when implemented
-        // Local database implementation would go here
-
-        // Try TN Map SDK (it will automatically fail with our dummy implementation)
-        CompletableFuture<ApiResponse<?>> tnMapResult = wrapProviderResponse(
-                tnMapService.searchPlacesNearby(query, lat, lon, radius, language, limit),
-                response -> {
-                    log.info("Successfully retrieved nearby places from TN Map SDK for query={} near ({},{})",
-                            query, lat, lon);
-                    return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-                },
-                ex -> {
-                    log.warn("TN Map SDK failed for nearby places search query={} near ({},{}): {}",
-                            query, lat, lon, ex.getMessage());
-                    // Don't return failure here, try the next provider instead
-                    return null; // This will be ignored as we're handling errors in the next step
-                }
-        );
-
-        // Handle the case where TN Map SDK fails
-        return tnMapResult.thenCompose(result -> {
-            if (result != null) {
-                // TN Map SDK succeeded
-                return CompletableFuture.completedFuture(result);
-            }
-
-            // Use Google Maps as fallback
-            return googleMapService.searchPlacesNearby(query, lat, lon, radius, language, limit)
-                    .handle((response, throwable) -> {
-                        if (throwable != null) {
-                            log.error("Google Maps failed for nearby places search query={} near ({},{}): {}",
-                                    query, lat, lon, throwable.getMessage());
-                            return ApiResponseUtil.failure("Nearby place search information unavailable", null);
-                        } else {
-                            log.info("Successfully retrieved nearby places from Google Maps for query={} near ({},{})",
-                                    query, lat, lon);
-                            return ApiResponseUtil.success("Data retrieved from Google Maps", response);
-                        }
-                    });
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in nearby place search service", ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
-    }
-
-
-    // Helper method to handle type conversion
-    private <T> CompletableFuture<ApiResponse<?>> wrapProviderResponse(
-            CompletableFuture<T> providerFuture,
-            Function<T, ApiResponse<T>> successHandler,
-            Function<Throwable, ApiResponse<T>> errorHandler) {
-
-        return providerFuture
-                .thenApply(successHandler)
-                .exceptionally(errorHandler)
-                .thenApply(response -> response);
-    }
 }

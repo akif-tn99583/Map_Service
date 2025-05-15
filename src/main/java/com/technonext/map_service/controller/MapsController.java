@@ -107,30 +107,15 @@ public class MapsController {
             @Parameter(description = "Search query text", required = true, example = "restaurant")
             @RequestParam String query,
 
-            @Parameter(description = "Optional latitude to bias results near a location", example = "23.8103")
-            @RequestParam(required = false) Double lat,
-
-            @Parameter(description = "Optional longitude to bias results near a location", example = "90.4125")
-            @RequestParam(required = false) Double lon,
-
-            @Parameter(description = "Search radius in meters (when lat/lon provided)", example = "1000")
-            @RequestParam(required = false, defaultValue = "1000") Integer radius,
-
             @Parameter(description = "Language code (ISO 639-1)", example = "en")
             @RequestParam(defaultValue = "en") String language,
 
             @Parameter(description = "Maximum results to return", example = "10")
             @RequestParam(defaultValue = "10") int limit) {
 
-        log.info("Place search: query={}, location=({},{}), radius={}, language={}, limit={}",
-                query, lat, lon, radius, language, limit);
-
-        // If both lat and lon are provided, use location-biased search
-        if (lat != null && lon != null) {
-            return mapService.searchPlacesNearby(query, lat, lon, radius, language, limit);
-        } else {
-            // Otherwise use text-only search
-            return mapService.searchPlaces(query, language, limit);
-        }
+        log.info("Place search: query={}, language={}, limit={}",
+                query, language, limit);
+        // Call a dedicated place search method in MapService (should be implemented)
+        return mapService.getGeocode(query, language, limit);
     }
 }
