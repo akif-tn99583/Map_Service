@@ -41,21 +41,21 @@ public class MapsController {
         return mapService.getReverseGeocode(lat, lon, language);
     }
 
-    @Operation(summary = "Geocoding", description = "Convert text queries to coordinates.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful geocode"),
-            @ApiResponse(responseCode = "400", description = "Invalid query"),
-            @ApiResponse(responseCode = "500", description = "Server error")
-    })
-    @GetMapping(AppRoutes.MapsController.GEOCODE)
-    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> geocode(
-            @Parameter(description = "Search query", example = "Gulshan, Dhaka") @RequestParam String query,
-            @Parameter(description = "Language code", example = "en") @RequestParam(defaultValue = "en") String language,
-            @Parameter(description = "Result limit", example = "5") @RequestParam(defaultValue = "5") int limit) {
-
-        log.info("Geocode: query={}, language={}, limit={}", query, language, limit);
-        return mapService.getGeocode(query, language, limit);
-    }
+//    @Operation(summary = "Geocoding", description = "Convert text queries to coordinates.")
+//    @ApiResponses({
+//            @ApiResponse(responseCode = "200", description = "Successful geocode"),
+//            @ApiResponse(responseCode = "400", description = "Invalid query"),
+//            @ApiResponse(responseCode = "500", description = "Server error")
+//    })
+////    @GetMapping(AppRoutes.MapsController.GEOCODE)
+////    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> geocode(
+////            @Parameter(description = "Search query", example = "Gulshan, Dhaka") @RequestParam String query,
+////            @Parameter(description = "Language code", example = "en") @RequestParam(defaultValue = "en") String language,
+////            @Parameter(description = "Result limit", example = "5") @RequestParam(defaultValue = "5") int limit) {
+////
+////        log.info("Geocode: query={}, language={}, limit={}", query, language, limit);
+////        return mapService.getGeocode(query, language, limit);
+////    }
 
     @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
     @ApiResponses({
