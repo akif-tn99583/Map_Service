@@ -1,11 +1,12 @@
 package com.technonext.map_service.service;
 
+import com.technonext.map_service.model.dto.response.PlaceSearchResponse;
 import com.technonext.map_service.model.googleDtos.GoogleMapDtos;
 
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Google Maps service for geocoding, reverse geocoding, and routing.
+ * Google Maps service for geocoding, reverse geocoding, routing, and place search.
  */
 public interface GoogleMapService {
 
@@ -56,4 +57,28 @@ public interface GoogleMapService {
     CompletableFuture<GoogleMapDtos.DirectionsResponse> getDistanceMatrixDetails(
             double fromLat, double fromLon, double toLat, double toLon, String mode
     );
+
+    /**
+     * Search for places using text query.
+     *
+     * @param query    Search query text
+     * @param language Language code (e.g. "en")
+     * @param limit    Maximum results to return
+     * @return CompletableFuture with PlaceSearchResponse
+     */
+    CompletableFuture<PlaceSearchResponse> searchPlaces(String query, String language, int limit);
+
+    /**
+     * Search for places near a location.
+     *
+     * @param query    Search query text
+     * @param lat      Latitude to search near
+     * @param lon      Longitude to search near
+     * @param radius   Search radius in meters
+     * @param language Language code (e.g. "en")
+     * @param limit    Maximum results to return
+     * @return CompletableFuture with PlaceSearchResponse
+     */
+    CompletableFuture<PlaceSearchResponse> searchPlacesNearby(
+            String query, double lat, double lon, int radius, String language, int limit);
 }
