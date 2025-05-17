@@ -348,27 +348,27 @@ google.maps.api-key=YOUR_GOOGLE_MAPS_API_KEY
 
 ### Prerequisites
 
-* Java 11 or higher
-* Maven 3.6 or higher
+* Java 21 or higher
+* Gradle 7.0 or higher
 * Google Maps API key
 * TN Map SDK access
 
 ### Building
 
 ```bash
-mvn clean install
+./gradlew clean build
 ```
 
 ### Running
 
 ```bash
-mvn spring-boot:run
+./gradlew bootRun
 ```
 
 Or run the generated JAR file:
 
 ```bash
-java -jar target/map-service-0.0.1-SNAPSHOT.jar
+java -jar build/libs/map-service-0.0.1-SNAPSHOT.jar
 ```
 
 ### API Documentation
