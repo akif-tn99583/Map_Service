@@ -1,14 +1,14 @@
 package com.technonext.map_service.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.technonext.map_service.common.enums.response.InternalResponseStatus;
 import com.technonext.map_service.model.dto.response.ApiResponse;
 import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.AddressProcessor;
 import com.technonext.map_service.util.ApiResponseUtil;
+import com.technonext.map_service.util.GoogleMapConverter;
+import com.technonext.map_service.util.TNMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,70 +22,27 @@ public class MapServiceImpl implements MapService {
 
     private final TNMapService tnMapService;
     private final GoogleMapService googleMapService;
-    private final AddressProcessor addressProcessor;
-    private final ObjectMapper objectMapper;
+
+    private final TNMapConverter tnMapConverter;
+    private final GoogleMapConverter googleMapConverter;
 
     @Override
     public CompletableFuture<ApiResponse<?>> getReverseGeocode(double lat, double lon, String language) {
-        // TODO: First try local database when implemented
-
         return tryChain(
-                () -> tnMapService.reverseGeocode(lat, lon, language),
-                () -> googleMapService.reverseGeocode(lat, lon, language),
-                "reverse geocode", lat, lon)
-                .thenApply(this::processReverseGeocodeResponse);
-    }
-
-    /**
-     * Process the reverse geocode response to generate a clean formatted address
-     *
-     * @param response The API response from the geocoding service
-     * @return Processed API response with formatted address
-     */
-    private ApiResponse<?> processReverseGeocodeResponse(ApiResponse<?> response) {
-//        if (response == null || !response.getStatus().equals(InternalResponseStatus.SUCCESS.name()) || response.getData() == null) {
-//            return response;
-//        }
-
-        log.info("Processing reverse geocode response: {}", response);
-        try {
-            // Convert the response data to JSON string for processing
-            String jsonResponse = objectMapper.writeValueAsString(response);
-
-            // Process the address
-            String formattedAddress = addressProcessor.processGeocodingResponse(jsonResponse);
-
-            // Add the formatted address to the response
-            JsonNode dataNode = objectMapper.valueToTree(response.getData());
-            if (dataNode.has("results") && dataNode.path("results").isArray() && !dataNode.path("results").isEmpty()) {
-                // Create a modified copy of the response with the formatted address
-                return ApiResponseUtil.success(
-                        response.getMessage() + " (formatted)",
-                        objectMapper.readTree(
-                                String.format(
-                                        "{\"formattedAddress\":\"%s\",\"originalData\":%s}",
-                                        formattedAddress,
-                                        objectMapper.writeValueAsString(response.getData())
-                                )
-                        )
-                );
-                
-            }
-
-            return response;
-        } catch (Exception e) {
-            log.error("Error processing reverse geocode response: {}", e.getMessage());
-            return response; // Return original response on error
-        }
+                () -> tnMapService.reverseGeocode(lat, lon, language)
+                        .thenApply(tnMapConverter::fromReverseGeocode),
+                () -> googleMapService.reverseGeocode(lat, lon, language)
+                        .thenApply(googleMapConverter::fromReverseGeocode),
+                "reverse geocode", lat, lon);
     }
 
     @Override
     public CompletableFuture<ApiResponse<?>> getGeocode(String query, String language, int limit) {
-        // TODO: First try local database when implemented
-
         return tryChain(
-                () -> tnMapService.geocode(query, language, limit),
-                () -> googleMapService.geocode(query, language, limit),
+                () -> tnMapService.geocode(query, language, limit)
+                        .thenApply(tnMapConverter::fromGeocode),
+                () -> googleMapService.geocode(query, language, limit)
+                        .thenApply(googleMapConverter::fromGeocode),
                 "geocode", query);
     }
 
@@ -125,7 +82,7 @@ public class MapServiceImpl implements MapService {
             String operationName,
             Object... params) {
 
-        CompletableFuture<?> tnFuture = googleMapCall.get();
+        CompletableFuture<?> tnFuture = tnMapCall.get();
 
         return tnFuture.handle((response, throwable) -> {
             if (throwable == null && response != null) {
