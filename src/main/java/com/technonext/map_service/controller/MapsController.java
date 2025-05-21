@@ -41,7 +41,31 @@ public class MapsController {
         return mapService.getReverseGeocode(lat, lon, language);
     }
 
+    @Operation(
+            summary = "Places Search",
+            description = "Searches for a place (address, landmark, etc.) based on user input"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful place search"),
+            @ApiResponse(responseCode = "400", description = "Invalid query parameters"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
+    @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
+    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> searchPlaces(
+            @Parameter(description = "Search query text", required = true, example = "restaurant")
+            @RequestParam String query,
 
+            @Parameter(description = "Language code (ISO 639-1)", example = "en")
+            @RequestParam(defaultValue = "en") String language,
+
+            @Parameter(description = "Maximum results to return", example = "10")
+            @RequestParam(defaultValue = "10") int limit) {
+
+        log.info("Place search: query={}, language={}, limit={}",
+                query, language, limit);
+        // Call a dedicated place search method in MapService (should be implemented)
+        return mapService.getGeocode(query, language, limit);
+    }
 
     @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
     @ApiResponses({
@@ -79,29 +103,4 @@ public class MapsController {
         return mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
     }
 
-    @Operation(
-            summary = "Places Search",
-            description = "Searches for a place (address, landmark, etc.) based on user input"
-    )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful place search"),
-            @ApiResponse(responseCode = "400", description = "Invalid query parameters"),
-            @ApiResponse(responseCode = "500", description = "Server error")
-    })
-    @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
-    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> searchPlaces(
-            @Parameter(description = "Search query text", required = true, example = "restaurant")
-            @RequestParam String query,
-
-            @Parameter(description = "Language code (ISO 639-1)", example = "en")
-            @RequestParam(defaultValue = "en") String language,
-
-            @Parameter(description = "Maximum results to return", example = "10")
-            @RequestParam(defaultValue = "10") int limit) {
-
-        log.info("Place search: query={}, language={}, limit={}",
-                query, language, limit);
-        // Call a dedicated place search method in MapService (should be implemented)
-        return mapService.getGeocode(query, language, limit);
-    }
 }

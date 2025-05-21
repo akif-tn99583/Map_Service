@@ -359,56 +359,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         return step;
     }
 
-    @Override
-    public CompletableFuture<PlaceSearchResponse> searchPlaces(String query, String language, int limit) {
-        log.debug("Initiating place search: query={}, language={}, limit={}", query, language, limit);
-
-        String uri = UriComponentsBuilder.fromPath("/maps/api/place/textsearch/json")
-                .queryParam("query", query)
-                .queryParam("key", apiKey)
-                .queryParamIfPresent("language", Optional.ofNullable(language).filter(this::isNotBlank))
-                .build()
-                .toUriString();
-
-        return webClient.get()
-                .uri(uri)
-                .retrieve()
-                .bodyToMono(GoogleMapApiRawDtos.PlacesSearchResponse.class)
-                .map(response -> convertToPlaceSearchResponse(response, limit))
-                .onErrorResume(ex -> {
-                    log.error("Google Maps Places API error: {}", ex.getMessage());
-                    return Mono.error(new ServiceException("Google Maps API error: " + ex.getMessage(), ex));
-                })
-                .toFuture();
-    }
-
-    @Override
-    public CompletableFuture<PlaceSearchResponse> searchPlacesNearby(
-            String query, double lat, double lon, int radius, String language, int limit) {
-        log.debug("Nearby search: query={}, lat={}, lon={}, radius={}, language={}, limit={}",
-                query, lat, lon, radius, language, limit);
-
-        String uri = UriComponentsBuilder.fromPath("/maps/api/place/nearbysearch/json")
-                .queryParam("location", lat + "," + lon)
-                .queryParam("key", apiKey)
-                .queryParamIfPresent("radius", Optional.of(radius).filter(r -> r > 0))
-                .queryParamIfPresent("keyword", Optional.ofNullable(query).filter(this::isNotBlank))
-                .queryParamIfPresent("language", Optional.ofNullable(language).filter(this::isNotBlank))
-                .build()
-                .toUriString();
-
-        return webClient.get()
-                .uri(uri)
-                .retrieve()
-                .bodyToMono(GoogleMapApiRawDtos.PlacesSearchResponse.class)
-                .map(response -> convertToPlaceSearchResponse(response, limit))
-                .onErrorResume(ex -> {
-                    log.error("Google Maps Nearby Places API error: {}", ex.getMessage());
-                    return Mono.error(new ServiceException("Google Maps API error: " + ex.getMessage(), ex));
-                })
-                .toFuture();
-    }
-
     private PlaceSearchResponse convertToPlaceSearchResponse(GoogleMapApiRawDtos.PlacesSearchResponse response, int limit) {
         if (response == null || response.getResults() == null || response.getResults().isEmpty()) {
             return PlaceSearchResponse.builder().places(List.of()).build();
