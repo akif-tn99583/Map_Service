@@ -86,7 +86,7 @@ public class MapServiceImpl implements MapService {
 
         return tnFuture.handle((response, throwable) -> {
             if (throwable == null && response != null) {
-                log.info("Successfully retrieved {} data from TN Map SDK for params={}", operationName, params);
+                log.info("Successfully retrieved {} data from TN Map SDK for params={}  with response {}", operationName, params, response);
                 return ApiResponseUtil.success("Data retrieved from TN Maps", response);
             } else {
                 if (throwable != null) {

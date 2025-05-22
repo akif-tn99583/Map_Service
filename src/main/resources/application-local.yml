@@ -1,6 +1,6 @@
 tn-maps:
-  api-key: ${API_KEY:bADtT-C4PJEMzjF9i0Zpc7X6jBGn2WcsubWxGElnUcOnLeLg5-VglKzFMdah7tyYoh01cO8THxG_LtFy0uaUlQ}
-  package-name: ${PACKAGE_NAME:technonext.com}
+  api-key: ${API_KEY:YxyS2xk0ZFXXxp-s_HhQcX4Q9aKiVN0I1pZvd7MASHtftJP6RpV2e12JSHVwTkzzCMFmOVujybq6Io7jVEzu6Q}
+  package-name: ${PACKAGE_NAME:com.ridesharing.app}
 
 google:
   maps:

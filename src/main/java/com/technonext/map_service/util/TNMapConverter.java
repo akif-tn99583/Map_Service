@@ -131,8 +131,20 @@ public class TNMapConverter {
                     double lat = Double.parseDouble(result.getLat());
                     double lng = Double.parseDouble(result.getLon());
 
-                    // Get address
-                    String address = result.getDisplayName();
+                    // Collect all address components for processing
+                    List<String> addressParts = new ArrayList<>();
+
+                    // Add primary identifiers
+                    addIfNotNull(addressParts, result.getDisplayName());
+                    addIfNotNull(addressParts, result.getName());
+
+                    // Process address components using AddressProcessor
+                    String formattedAddress;
+                    if (!addressParts.isEmpty()) {
+                        formattedAddress = addressProcessor.processAddress(addressParts);
+                    } else {
+                        formattedAddress = "Location at " + lat + ", " + lng;
+                    }
 
                     // Determine category
                     String category = "poi";
@@ -144,7 +156,7 @@ public class TNMapConverter {
                     LocationMarker marker = LocationMarker.builder()
                             .lat(lat)
                             .lng(lng)
-                            .address(address)
+                            .address(formattedAddress)
                             .category(category)
                             .source("map_pin")
                             .build();
