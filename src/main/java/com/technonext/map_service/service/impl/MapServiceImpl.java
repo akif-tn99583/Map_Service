@@ -6,6 +6,7 @@ import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import com.technonext.map_service.util.TNMapConverter;
+import com.technonext.network.data.model.distanceMatrixDetails.DistanceMatrixDetailsResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -81,22 +82,22 @@ public class MapServiceImpl implements MapService {
 //        }
 //    }
 //
-//    @Override
-//    public DistanceMatrixResult getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-//        try {
-//            log.info("Getting distance matrix details from lat={}, lon={} to lat={}, lon={}, mode={}",
-//                    fromLat, fromLon, toLat, toLon, mode);
-//
-//            CompletableFuture<DistanceMatrixResult> future = tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
-//
-//            DistanceMatrixResult result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-//
-//            log.info("Successfully retrieved distance matrix details");
-//            return result;
-//
-//        } catch (Exception e) {
-//            log.error("Error in getDistanceMatrixDetails: {}", e.getMessage(), e);
-//            throw new RuntimeException("Failed to get distance matrix details", e);
-//        }
-//    }
+    @Override
+    public ApiResponse<?> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        try {
+            log.info("Getting distance matrix details from lat={}, lon={} to lat={}, lon={}, mode={}",
+                    fromLat, fromLon, toLat, toLon, mode);
+
+            CompletableFuture<DistanceMatrixDetailsResponse> future = tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
+
+            DistanceMatrixDetailsResponse result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            log.info("Successfully retrieved distance matrix details");
+            return ApiResponseUtil.success("success", result);
+
+        } catch (Exception e) {
+            log.error("Error in getDistanceMatrixDetails: {}", e.getMessage(), e);
+            throw new RuntimeException("Failed to get distance matrix details", e);
+        }
+    }
 }

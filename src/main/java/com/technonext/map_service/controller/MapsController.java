@@ -87,22 +87,22 @@ public class MapsController {
 //        return mapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode);
 //    }
 //
-//    @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
-//    @ApiResponses({
-//            @ApiResponse(responseCode = "200", description = "Successful detailed matrix"),
-//            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
-//            @ApiResponse(responseCode = "500", description = "Server error")
-//    })
-//    @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-//    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> getDistanceMatrixDetails(
-//            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
-//            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
-//            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
-//            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-//            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "driving") String mode) {
-//
-//        log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
-//        return mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
-//    }
+    @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Successful detailed matrix"),
+            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
+            @ApiResponse(responseCode = "500", description = "Server error")
+    })
+    @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
+    public com.technonext.map_service.model.dto.response.ApiResponse<?> getDistanceMatrixDetails(
+            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
+            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
+            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
+            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
+            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "driving") String mode) {
+
+        log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
+        return mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
+    }
 
 }

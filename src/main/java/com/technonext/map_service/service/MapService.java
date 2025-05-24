@@ -13,5 +13,5 @@ public interface MapService {
     ApiResponse<LocationMarker> getReverseGeocode(double lat, double lon, String language);
     ApiResponse<List<LocationMarker>> getGeocode(String query, String language, int limit);
 //    CompletableFuture<ApiResponse<?>> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode);
-//    CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode);
+    ApiResponse<?> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode);
 }
