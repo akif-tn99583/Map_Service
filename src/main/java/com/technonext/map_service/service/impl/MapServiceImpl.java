@@ -2,11 +2,11 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.model.dto.response.ApiResponse;
 import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import com.technonext.map_service.util.TNMapConverter;
-import com.technonext.network.data.model.distanceMatrixDetails.DistanceMatrixDetailsResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -63,6 +63,26 @@ public class MapServiceImpl implements MapService {
         }
     }
 
+    @Override
+    public ApiResponse<List<RouteDto>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        try {
+            log.info("Getting distance matrix details from lat={}, lon={} to lat={}, lon={}, mode={}",
+                    fromLat, fromLon, toLat, toLon, mode);
+
+            CompletableFuture<List<RouteDto>> future = tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode)
+                    .thenApply(tnMapConverter::fromDistanceMatrixDetails);
+
+            List<RouteDto> result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            log.info("Successfully retrieved and converted {} route(s)", result.size());
+            return ApiResponseUtil.success("success", result);
+
+        } catch (Exception e) {
+            log.error("Error in getDistanceMatrixDetails: {}", e.getMessage(), e);
+            throw new RuntimeException("Failed to get distance matrix details", e);
+        }
+    }
+
 //    @Override
 //    public DistanceMatrixResult getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
 //        try {
@@ -81,23 +101,4 @@ public class MapServiceImpl implements MapService {
 //            throw new RuntimeException("Failed to get distance matrix information", e);
 //        }
 //    }
-//
-    @Override
-    public ApiResponse<?> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        try {
-            log.info("Getting distance matrix details from lat={}, lon={} to lat={}, lon={}, mode={}",
-                    fromLat, fromLon, toLat, toLon, mode);
-
-            CompletableFuture<DistanceMatrixDetailsResponse> future = tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);
-
-            DistanceMatrixDetailsResponse result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-            log.info("Successfully retrieved distance matrix details");
-            return ApiResponseUtil.success("success", result);
-
-        } catch (Exception e) {
-            log.error("Error in getDistanceMatrixDetails: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to get distance matrix details", e);
-        }
-    }
 }

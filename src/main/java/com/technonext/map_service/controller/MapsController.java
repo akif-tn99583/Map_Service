@@ -2,6 +2,7 @@ package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.service.MapService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 @RestController
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
@@ -69,7 +69,7 @@ public class MapsController {
         return mapService.getGeocode(query, language, limit);
     }
 
-//    @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
+    //    @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
 //    @ApiResponses({
 //            @ApiResponse(responseCode = "200", description = "Successful distance matrix"),
 //            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
@@ -94,7 +94,7 @@ public class MapsController {
             @ApiResponse(responseCode = "500", description = "Server error")
     })
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-    public com.technonext.map_service.model.dto.response.ApiResponse<?> getDistanceMatrixDetails(
+    public com.technonext.map_service.model.dto.response.ApiResponse<List<RouteDto>> getDistanceMatrixDetails(
             @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
             @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
             @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,

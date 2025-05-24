@@ -1,13 +1,16 @@
 package com.technonext.map_service.util;
 
 import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
+import com.technonext.map_service.model.dto.response.RouteDto;
+import com.technonext.map_service.model.dto.response.Segment;
+import com.technonext.network.data.model.distanceMatrixDetails.*;
 import com.technonext.network.data.model.geocode.GeocodeData;
+import com.technonext.network.data.model.geocode.GeocodeResponse;
 import com.technonext.network.data.model.reversGeocode.Address;
 import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
-import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -186,4 +189,119 @@ public class TNMapConverter {
                 .source("system")
                 .build();
     }
+
+    /**
+     * Convert TN Map distance matrix details response to List of RouteDto
+     */
+    public List<RouteDto> fromDistanceMatrixDetails(DistanceMatrixDetailsResponse response) {
+        try {
+            if (response == null || !response.getStatus() ||
+                    response.getData() == null || response.getData().getRouteResponse() == null) {
+                log.warn("Empty or invalid distance matrix details response from TNMap");
+                return Collections.emptyList();
+            }
+
+            RouteResponse routeResponse = response.getData().getRouteResponse();
+
+            // Check if routes are available
+            if (routeResponse.getRoutes() == null || routeResponse.getRoutes().isEmpty()) {
+                log.warn("No routes found in TNMap response");
+                return Collections.emptyList();
+            }
+
+            // Convert ALL routes from TNMap response
+            List<RouteDto> routes = new ArrayList<>();
+
+            for (Route tnRoute : routeResponse.getRoutes()) {
+                try {
+                    RouteDto convertedRoute = convertTNRouteToRouteDto(tnRoute);
+                    if (convertedRoute != null) {
+                        routes.add(convertedRoute);
+                    }
+                } catch (Exception e) {
+                    log.warn("Skipping invalid route in response: {}", e.getMessage());
+                }
+            }
+
+            return routes;
+
+        } catch (Exception e) {
+            log.error("Error converting TN distance matrix details response: {}", e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Convert TNMap Route to our RouteDto
+     */
+    private RouteDto convertTNRouteToRouteDto(Route tnRoute) {
+        if (tnRoute == null) {
+            return null;
+        }
+
+        RouteDto routeDto = RouteDto.builder()
+                .distance(tnRoute.getDistance())
+                .duration(tnRoute.getDuration())
+                .polyline(tnRoute.getGeometry())
+                .build();
+
+        // Convert legs to segments
+        List<Segment> segments = new ArrayList<>();
+
+        if (tnRoute.getLegs() != null) {
+            for (Leg leg : tnRoute.getLegs()) {
+                segments.addAll(convertLegToSegments(leg));
+            }
+        }
+
+        routeDto.setSegments(segments);
+        return routeDto;
+    }
+
+    /**
+     * Convert TNMap Leg to segments
+     */
+    private List<Segment> convertLegToSegments(Leg leg) {
+        List<Segment> segments = new ArrayList<>();
+
+        if (leg == null || leg.getSteps() == null) {
+            return segments;
+        }
+
+        for (Step step : leg.getSteps()) {
+            try {
+                Segment segment = convertStepToSegment(step);
+                if (segment != null) {
+                    segments.add(segment);
+                }
+            } catch (Exception e) {
+                log.warn("Skipping invalid step in leg: {}", e.getMessage());
+            }
+        }
+
+        return segments;
+    }
+
+    /**
+     * Convert TNMap Step to Segment
+     */
+    private Segment convertStepToSegment(Step step) {
+        if (step == null) {
+            return null;
+        }
+
+        Segment segment = new Segment();
+
+        // Set basic properties
+        segment.setDistance(step.getDistance());
+        segment.setDuration(step.getDuration());
+        segment.setPolyline(step.getGeometry());
+
+        // Skip coordinates for now
+//        segment.setStartLocation(null);
+//        segment.setEndLocation(null);
+
+        return segment;
+    }
+
 }
