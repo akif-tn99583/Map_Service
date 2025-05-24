@@ -1,19 +1,18 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
-import com.technonext.map_service.model.dto.response.PlaceSearchResponse;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.network.TNMapSDK;
 import com.technonext.network.data.ApiError;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
-import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import com.technonext.network.data.model.distance.DistanceMatrixResponse;
 import com.technonext.network.data.model.distanceMatrixDetails.DistanceMatrixDetailsResponse;
+import com.technonext.network.data.model.geocode.GeocodeResponse;
+import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 @Service

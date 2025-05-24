@@ -1,10 +1,9 @@
 package com.technonext.map_service.service;
 
-import com.technonext.map_service.model.dto.response.PlaceSearchResponse;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
-import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import com.technonext.network.data.model.distance.DistanceMatrixResponse;
 import com.technonext.network.data.model.distanceMatrixDetails.DistanceMatrixDetailsResponse;
+import com.technonext.network.data.model.geocode.GeocodeResponse;
+import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 
 import java.util.concurrent.CompletableFuture;
 
