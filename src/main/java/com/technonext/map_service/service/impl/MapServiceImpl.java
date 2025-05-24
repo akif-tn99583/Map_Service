@@ -4,9 +4,9 @@ import com.technonext.map_service.model.dto.response.ApiResponse;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.service.MapService;
+import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.ApiResponseUtil;
-import com.technonext.map_service.util.TNMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,91 +14,70 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class MapServiceImpl implements MapService {
 
+    private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
-    private final TNMapConverter tnMapConverter;
 
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
     public ApiResponse<LocationMarker> getReverseGeocode(double lat, double lon, String language) {
-        try {
-            log.info("Getting reverse geocode for lat={}, lon={}, language={}", lat, lon, language);
-
-            CompletableFuture<LocationMarker> future = tnMapService.reverseGeocode(lat, lon, language)
-                    .thenApply(tnMapConverter::fromReverseGeocode);
-
-            LocationMarker result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-            log.info("Successfully retrieved reverse geocode data for lat={}, lon={}", lat, lon);
-            return ApiResponseUtil.success("success", result);
-
-        } catch (Exception e) {
-            log.error("Error in getReverseGeocode for lat={}, lon={}: {}", lat, lon, e.getMessage(), e);
-            throw new RuntimeException("Failed to get reverse geocode information", e);
-        }
+        return executeWithFallback(
+                "Reverse geocode",
+                () -> tnMapService.reverseGeocode(lat, lon, language),
+                () -> googleMapService.reverseGeocode(lat, lon, language)
+        );
     }
 
     @Override
     public ApiResponse<List<LocationMarker>> getGeocode(String query, String language, int limit) {
-        try {
-            log.info("Getting geocode for query={}, language={}, limit={}", query, language, limit);
-
-            CompletableFuture<List<LocationMarker>> future = tnMapService.geocode(query, language, limit)
-                    .thenApply(tnMapConverter::fromGeocode);
-
-            List<LocationMarker> result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-            log.info("Successfully retrieved geocode data for query={}", query);
-            return ApiResponseUtil.success("success", result);
-
-        } catch (Exception e) {
-            log.error("Error in getGeocode for query={}: {}", query, e.getMessage(), e);
-            throw new RuntimeException("Failed to get geocode information", e);
-        }
+        return executeWithFallback(
+                "Geocode",
+                () -> tnMapService.geocode(query, language, limit),
+                () -> googleMapService.geocode(query, language, limit)
+        );
     }
 
     @Override
     public ApiResponse<List<RouteDto>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        try {
-            log.info("Getting distance matrix details from lat={}, lon={} to lat={}, lon={}, mode={}",
-                    fromLat, fromLon, toLat, toLon, mode);
-
-            CompletableFuture<List<RouteDto>> future = tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode)
-                    .thenApply(tnMapConverter::fromDistanceMatrixDetails);
-
-            List<RouteDto> result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-            log.info("Successfully retrieved and converted {} route(s)", result.size());
-            return ApiResponseUtil.success("success", result);
-
-        } catch (Exception e) {
-            log.error("Error in getDistanceMatrixDetails: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to get distance matrix details", e);
-        }
+        return executeWithFallback(
+                "Distance matrix details",
+                () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
+                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
+        );
     }
 
-//    @Override
-//    public DistanceMatrixResult getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-//        try {
-//            log.info("Getting distance matrix from lat={}, lon={} to lat={}, lon={}, mode={}",
-//                    fromLat, fromLon, toLat, toLon, mode);
-//
-//            CompletableFuture<DistanceMatrixResult> future = tnMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode);
-//
-//            DistanceMatrixResult result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-//
-//            log.info("Successfully retrieved distance matrix data");
-//            return result;
-//
-//        } catch (Exception e) {
-//            log.error("Error in getDistanceMatrix: {}", e.getMessage(), e);
-//            throw new RuntimeException("Failed to get distance matrix information", e);
-//        }
-//    }
+    private <T> ApiResponse<T> executeWithFallback(String operationName,
+                                                   Supplier<CompletableFuture<T>> tnMapCall,
+                                                   Supplier<CompletableFuture<T>> googleMapCall) {
+        try {
+            log.info("Starting operation: {}", operationName);
+
+            CompletableFuture<T> future = tnMapCall.get()
+                    .handle((result, ex) -> {
+                        if (ex == null) {
+                            return CompletableFuture.completedFuture(result);
+                        } else {
+                            log.warn("{} failed, falling back to Google: {}", operationName, ex.getMessage());
+                            return googleMapCall.get();
+                        }
+                    }).thenCompose(fallbackFuture -> fallbackFuture)
+                    .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            log.info("{} succeeded", operationName);
+            return ApiResponseUtil.success(operationName + " successful", result);
+
+        } catch (Exception e) {
+            log.error("{} failed: {}", operationName, e.getMessage(), e);
+            return ApiResponseUtil.failure(operationName + " failed: " + e.getMessage(), null);
+        }
+    }
 }

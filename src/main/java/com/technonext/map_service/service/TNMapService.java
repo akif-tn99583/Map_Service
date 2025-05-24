@@ -1,15 +1,15 @@
 package com.technonext.map_service.service;
 
+import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.network.data.model.distance.DistanceMatrixResponse;
-import com.technonext.network.data.model.distanceMatrixDetails.DistanceMatrixDetailsResponse;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
-import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public interface TNMapService {
-    CompletableFuture<ReverseGeocodeResponse> reverseGeocode(double lat, double lon, String language);
-    CompletableFuture<GeocodeResponse> geocode(String query, String language, int limit);
+    CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language);
+    CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit);
     CompletableFuture<DistanceMatrixResponse> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode);
-    CompletableFuture<DistanceMatrixDetailsResponse> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode);
+    CompletableFuture<List<RouteDto>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode);
 }

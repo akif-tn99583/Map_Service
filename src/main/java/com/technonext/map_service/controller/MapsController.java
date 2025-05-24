@@ -6,8 +6,6 @@ import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.service.MapService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,11 +26,6 @@ public class MapsController {
     private final MapService mapService;
 
     @Operation(summary = "Reverse Geocoding", description = "Convert latitude and longitude to a readable address.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful reverse geocode"),
-            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
-            @ApiResponse(responseCode = "500", description = "Server error")
-    })
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
     public com.technonext.map_service.model.dto.response.ApiResponse<LocationMarker> reverseGeocode(
             @Parameter(description = "Latitude", example = "23.8103") @RequestParam double lat,
@@ -47,11 +40,6 @@ public class MapsController {
             summary = "Places Search",
             description = "Searches for a place (address, landmark, etc.) based on user input"
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful place search"),
-            @ApiResponse(responseCode = "400", description = "Invalid query parameters"),
-            @ApiResponse(responseCode = "500", description = "Server error")
-    })
     @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
     public com.technonext.map_service.model.dto.response.ApiResponse<List<LocationMarker>> searchPlaces(
             @Parameter(description = "Search query text", required = true, example = "restaurant")
@@ -69,37 +57,14 @@ public class MapsController {
         return mapService.getGeocode(query, language, limit);
     }
 
-    //    @Operation(summary = "Distance Matrix", description = "Calculate distance and ETA between two points.")
-//    @ApiResponses({
-//            @ApiResponse(responseCode = "200", description = "Successful distance matrix"),
-//            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
-//            @ApiResponse(responseCode = "500", description = "Server error")
-//    })
-//    @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX)
-//    public CompletableFuture<com.technonext.map_service.model.dto.response.ApiResponse<?>> getDistanceMatrix(
-//            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
-//            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
-//            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
-//            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-//            @Parameter(description = "Travel mode", example = "driving") @RequestParam(defaultValue = "driving") String mode) {
-//
-//        log.info("Distance matrix: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
-//        return mapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode);
-//    }
-//
     @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Successful detailed matrix"),
-            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
-            @ApiResponse(responseCode = "500", description = "Server error")
-    })
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
     public com.technonext.map_service.model.dto.response.ApiResponse<List<RouteDto>> getDistanceMatrixDetails(
             @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
             @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
             @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
             @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "driving") String mode) {
+            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "walking") String mode) {
 
         log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
         return mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode);

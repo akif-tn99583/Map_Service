@@ -1,60 +1,16 @@
 package com.technonext.map_service.service;
 
-import com.technonext.map_service.model.googleDtos.GoogleMapDtos;
-
+import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteDto;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Google Maps service for geocoding, reverse geocoding, routing, and place search.
- */
 public interface GoogleMapService {
 
-    /**
-     * Perform geocoding using a text address/query.
-     *
-     * @param query    Address or place name
-     * @param language Language code (e.g. "en")
-     * @param limit    Max number of results
-     * @return CompletableFuture with GeocodingResponse
-     */
-    CompletableFuture<GoogleMapDtos.GeocodingResponse> geocode(String query, String language, int limit);
+    CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit);
 
-    /**
-     * Perform reverse geocoding using latitude and longitude.
-     *
-     * @param lat      Latitude
-     * @param lon      Longitude
-     * @param language Language code (e.g. "en")
-     * @return CompletableFuture with GeocodingResponse
-     */
-    CompletableFuture<GoogleMapDtos.GeocodingResponse> reverseGeocode(double lat, double lon, String language);
+    CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language);
 
-    /**
-     * Get simple distance and duration between two points.
-     *
-     * @param fromLat Latitude of origin
-     * @param fromLon Longitude of origin
-     * @param toLat   Latitude of destination
-     * @param toLon   Longitude of destination
-     * @param mode    Travel mode (driving, walking, bicycling, transit)
-     * @return CompletableFuture with DistanceResponse
-     */
-    CompletableFuture<GoogleMapDtos.DistanceResponse> getDistanceMatrix(
-            double fromLat, double fromLon, double toLat, double toLon, String mode
-    );
-
-    /**
-     * Get detailed directions between two points.
-     *
-     * @param fromLat Latitude of origin
-     * @param fromLon Longitude of origin
-     * @param toLat   Latitude of destination
-     * @param toLon   Longitude of destination
-     * @param mode    Travel mode (driving, walking, bicycling, transit)
-     * @return CompletableFuture with DirectionsResponse
-     */
-    CompletableFuture<GoogleMapDtos.DirectionsResponse> getDistanceMatrixDetails(
-            double fromLat, double fromLon, double toLat, double toLon, String mode
-    );
-
+    CompletableFuture<List<RouteDto>> getDirections(
+            double fromLat, double fromLon, double toLat, double toLon, String mode);
 }
