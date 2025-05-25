@@ -1,6 +1,6 @@
 package com.technonext.map_service.service.impl;
 
-import com.technonext.map_service.model.dto.response.ApiResponse;
+import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.service.MapService;
@@ -27,7 +27,7 @@ public class MapServiceImpl implements MapService {
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
-    public ApiResponse<LocationMarker> getReverseGeocode(double lat, double lon, String language) {
+    public LocationMarker getReverseGeocode(double lat, double lon, String language) {
         return executeWithFallback(
                 "Reverse geocode",
                 () -> tnMapService.reverseGeocode(lat, lon, language),
@@ -36,7 +36,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public ApiResponse<List<LocationMarker>> getGeocode(String query, String language, int limit) {
+    public List<LocationMarker> getGeocode(String query, String language, int limit) {
         return executeWithFallback(
                 "Geocode",
                 () -> tnMapService.geocode(query, language, limit),
@@ -45,7 +45,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public ApiResponse<List<RouteDto>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+    public List<RouteDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         return executeWithFallback(
                 "Distance matrix details",
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
@@ -53,7 +53,7 @@ public class MapServiceImpl implements MapService {
         );
     }
 
-    private <T> ApiResponse<T> executeWithFallback(String operationName,
+    private <T> T executeWithFallback(String operationName,
                                                    Supplier<CompletableFuture<T>> tnMapCall,
                                                    Supplier<CompletableFuture<T>> googleMapCall) {
         try {
@@ -73,11 +73,11 @@ public class MapServiceImpl implements MapService {
             T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             log.info("{} succeeded", operationName);
-            return ApiResponseUtil.success(operationName + " successful", result);
+            return result;
 
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
-            return ApiResponseUtil.failure(operationName + " failed: " + e.getMessage(), null);
+            throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
         }
     }
 }

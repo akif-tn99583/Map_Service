@@ -12,9 +12,12 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/map_service_db  # Use a local database for development
-    username: ${DB_USERNAME:postgres}  # Environment variable fallback
-    password: ${DB_PASSWORD:sql}  # Environment variable fallback
+    url: jdbc:postgresql://localhost:5432/geo_code_database # Use a local database for development
+    username: ${DB_USERNAME:geo_coder}  # Environment variable fallback
+    password: ${DB_PASSWORD:geo_coder}  # Environment variable fallback
   data:
     jdbc:
       dialect: postgresql
+  jpa:
+    hibernate:
+      ddl-auto: update

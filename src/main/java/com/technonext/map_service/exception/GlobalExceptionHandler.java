@@ -1,7 +1,7 @@
 package com.technonext.map_service.exception;
 
-import com.technonext.map_service.model.dto.response.ErrorResponse;
-import com.technonext.map_service.model.dto.response.base.MetaData;
+import com.technonext.map_service.model.common.ErrorResponse;
+import com.technonext.map_service.model.common.MetaData;
 import com.technonext.map_service.util.DateTimeUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;

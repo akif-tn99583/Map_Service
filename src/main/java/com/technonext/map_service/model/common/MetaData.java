@@ -1,8 +1,10 @@
-package com.technonext.map_service.model.dto.response.base;
+package com.technonext.map_service.model.common;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Data;
+
+import java.time.Instant;
 
 @Data
 @Builder
