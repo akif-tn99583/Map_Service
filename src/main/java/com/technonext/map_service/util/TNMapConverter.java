@@ -138,7 +138,7 @@ public class TNMapConverter {
                     List<String> addressParts = new ArrayList<>();
 
                     // Add primary identifiers
-                    addIfNotNull(addressParts, result.getDisplayName());
+                    addIfNotNull(addressParts, result.getDisplay_name());
                     addIfNotNull(addressParts, result.getName());
 
                     // Process address components using AddressProcessor
