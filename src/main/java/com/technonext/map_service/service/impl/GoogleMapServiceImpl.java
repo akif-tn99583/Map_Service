@@ -40,20 +40,19 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
         return callGoogleMaps(client ->
                 client.get()
-                        .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
-                                .queryParam("query", query)
-                                .queryParam("language", language)
-                                .queryParam("key", apiKey)
-                                .build())
-                        .retrieve()
-                        .bodyToMono(String.class)  // deserialize whole response
-                        .map(response -> {
-                            // map array to list of your DTOs
-                            return googleMapConverter.parseToLocationMarkers(response,limit);
-                        })
-                        .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
-                        .doOnError(err -> log.error("Places search failed for query: {}", query, err))
-
+                            .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
+                                    .queryParam("query", query)
+                                    .queryParam("language", language)
+                                    .queryParam("key", apiKey)
+                                    .build())
+                            .retrieve()
+                            .bodyToMono(String.class)  // deserialize whole response
+                            .map(response ->
+                                // map array to list of your DTOs
+                                googleMapConverter.parseToLocationMarkers(response, limit)
+                            )
+                            .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
+                            .doOnError(err -> log.error("Places search failed for query: {}", query, err))
         );
     }
 
@@ -147,8 +146,8 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             };
         }
 
-        if (error instanceof ServiceException) {
-            return (ServiceException) error;
+        if (error instanceof ServiceException serviceError) {
+            return serviceError;
         }
 
         return new ServiceException("Unexpected Google Maps error: " + error.getMessage(), error);

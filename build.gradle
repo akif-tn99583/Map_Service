@@ -23,11 +23,11 @@ repositories {
     mavenCentral()
 
     maven {
-        url 'https://maven.google.com'
+        url='https://maven.google.com'
     }
     // Also add the general Google repository which contains some Firebase dependencies
     maven {
-        url 'https://dl.google.com/dl/android/maven2/'
+        url='https://dl.google.com/dl/android/maven2/'
     }
 
 }
@@ -55,7 +55,7 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
 
-    implementation group: 'com.google.maps', name: 'google-maps-services', version: '2.2.0'
+    implementation 'com.google.maps:google-maps-services:2.2.0'
 
 }
 
