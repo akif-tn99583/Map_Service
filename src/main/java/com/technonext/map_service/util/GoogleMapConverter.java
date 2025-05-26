@@ -1,8 +1,8 @@
-// Updated GoogleMapConverter - with clean simple DTO conversion
 package com.technonext.map_service.util;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.model.dto.response.Segment;
@@ -147,13 +147,13 @@ public class GoogleMapConverter {
     }
 
     /**
-     * Parse Places API response to LocationMarkers (for geocoding) - OLD METHOD
+     * Parse Places API response to LocationMarkers (for geocoding)
      */
     public List<LocationMarker> parseToLocationMarkers(String jsonString, int limit) {
         try {
             JsonNode root = objectMapper.readTree(jsonString);
 
-            if (!isSuccessfulResponseJson(root)) {
+            if (isFailedResponse(root)) {
                 return Collections.emptyList();
             }
 
@@ -188,13 +188,13 @@ public class GoogleMapConverter {
     }
 
     /**
-     * Parse Directions API response to RouteDtos - OLD METHOD
+     * Parse Directions API response to RouteDtos with start/end coordinates
      */
     public List<RouteDto> parseToRouteDtos(String jsonString) {
         try {
             JsonNode root = objectMapper.readTree(jsonString);
 
-            if (!isSuccessfulResponseJson(root)) {
+            if (isFailedResponse(root)) {
                 return Collections.emptyList();
             }
 
@@ -224,7 +224,7 @@ public class GoogleMapConverter {
         }
     }
 
-    // Helper methods for old JSON parsing (will remove once all APIs are converted)
+    // Helper methods for JSON parsing
     private LocationMarker createLocationMarkerFromJson(JsonNode result) {
         try {
             JsonNode geometry = result.get("geometry");
@@ -307,26 +307,60 @@ public class GoogleMapConverter {
         }
     }
 
+    /**
+     * Create segment from Google Directions API step with start/end locations
+     */
     private Segment createSegmentFromJson(JsonNode step) {
         try {
             double distance = 0;
             double duration = 0;
             String polyline = null;
+            com.technonext.map_service.model.dto.response.LatLng startLocation = null;
+            com.technonext.map_service.model.dto.response.LatLng endLocation = null;
 
+            // Extract distance
             if (step.has("distance")) {
                 distance = step.get("distance").get("value").asDouble();
             }
+
+            // Extract duration
             if (step.has("duration")) {
                 duration = step.get("duration").get("value").asDouble();
             }
+
+            // Extract polyline
             if (step.has("polyline") && step.get("polyline").has("points")) {
                 polyline = step.get("polyline").get("points").asText();
+            }
+
+            // Extract start location
+            if (step.has("start_location")) {
+                JsonNode startLoc = step.get("start_location");
+                if (startLoc.has("lat") && startLoc.has("lng")) {
+                    startLocation = LatLng.builder()
+                            .latitude(startLoc.get("lat").asDouble())
+                            .longitude(startLoc.get("lng").asDouble())
+                            .build();
+                }
+            }
+
+            // Extract end location
+            if (step.has("end_location")) {
+                JsonNode endLoc = step.get("end_location");
+                if (endLoc.has("lat") && endLoc.has("lng")) {
+                    endLocation = LatLng.builder()
+                            .latitude(endLoc.get("lat").asDouble())
+                            .longitude(endLoc.get("lng").asDouble())
+                            .build();
+                }
             }
 
             return Segment.builder()
                     .distance(distance)
                     .duration(duration)
                     .polyline(polyline)
+                    .startLocation(startLocation)
+                    .endLocation(endLocation)
                     .build();
 
         } catch (Exception e) {
@@ -350,12 +384,12 @@ public class GoogleMapConverter {
         return categories.isEmpty() ? List.of(PlaceCategory.POI) : new ArrayList<>(categories);
     }
 
-    private boolean isSuccessfulResponseJson(JsonNode response) {
+    private boolean isFailedResponse(JsonNode response) {
         if (response == null || !response.has("status")) {
-            return false;
+            return true;  // Failed - no response or status
         }
         String status = response.get("status").asText();
-        return "OK".equals(status) || "ZERO_RESULTS".equals(status);
+        return !("OK".equals(status) || "ZERO_RESULTS".equals(status));
     }
 
     private LocationMarker createDefaultMarker() {

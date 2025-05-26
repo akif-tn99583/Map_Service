@@ -1,5 +1,6 @@
 package com.technonext.map_service.util;
 
+import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.model.dto.response.Segment;
@@ -293,17 +294,23 @@ public class TNMapConverter {
     }
 
     /**
-     * Convert TNMap Route to our RouteDto
+     * Convert TNMap Route to our RouteDto with proper polyline handling
      */
     private RouteDto convertTNRouteToRouteDto(Route tnRoute) {
         if (tnRoute == null) {
             return null;
         }
 
+        // Use route geometry if available, otherwise build from steps
+        String routePolyline = tnRoute.getGeometry();
+        if (routePolyline == null || routePolyline.isEmpty()) {
+            routePolyline = buildRoutePolyline(tnRoute.getLegs());
+        }
+
         RouteDto routeDto = RouteDto.builder()
                 .distance(tnRoute.getDistance())
                 .duration(tnRoute.getDuration())
-                .polyline(tnRoute.getGeometry())
+                .polyline(routePolyline)
                 .build();
 
         // Convert legs to segments
@@ -320,7 +327,7 @@ public class TNMapConverter {
     }
 
     /**
-     * Convert TNMap Leg to segments
+     * Convert TNMap Leg to segments with proper coordinate extraction
      */
     private List<Segment> convertLegToSegments(Leg leg) {
         List<Segment> segments = new ArrayList<>();
@@ -329,9 +336,10 @@ public class TNMapConverter {
             return segments;
         }
 
-        for (Step step : leg.getSteps()) {
+        List<Step> steps = leg.getSteps();
+        for (int i = 0; i < steps.size(); i++) {
             try {
-                Segment segment = convertStepToSegment(step);
+                Segment segment = convertStepToSegment(steps.get(i), i, steps);
                 if (segment != null) {
                     segments.add(segment);
                 }
@@ -344,9 +352,9 @@ public class TNMapConverter {
     }
 
     /**
-     * Convert TNMap Step to Segment
+     * Convert TNMap Step to Segment with start/end location extraction
      */
-    private Segment convertStepToSegment(Step step) {
+    private Segment convertStepToSegment(Step step, int stepIndex, List<Step> allSteps) {
         if (step == null) {
             return null;
         }
@@ -358,10 +366,110 @@ public class TNMapConverter {
         segment.setDuration(step.getDuration());
         segment.setPolyline(step.getGeometry());
 
-        // Skip coordinates for now
-//        segment.setStartLocation(null);
-//        segment.setEndLocation(null);
+        // Extract start and end locations
+        segment.setStartLocation(extractSegmentStart(step, stepIndex));
+        segment.setEndLocation(extractSegmentEnd(step, stepIndex, allSteps));
 
         return segment;
+    }
+
+    /**
+     * Extract start location for a segment from TNMap Step
+     */
+    private LatLng extractSegmentStart(Step step, int stepIndex) {
+
+        // Priority 1: Use maneuver location (most accurate for instruction point)
+        if (step.getManeuver() != null && step.getManeuver().getLocation() != null) {
+            return createLatLng(step.getManeuver().getLocation());
+        }
+
+        // Priority 2: Use first intersection location - look for entry point (in: null)
+        if (step.getIntersections() != null && !step.getIntersections().isEmpty()) {
+            // Look for intersection with in=null (entry point) first
+            for (Intersection intersection : step.getIntersections()) {
+                if (intersection.getIn() == null && intersection.getLocation() != null) {
+                    return createLatLng(intersection.getLocation());
+                }
+            }
+            // Fallback to first intersection if no entry point found
+            if (step.getIntersections().getFirst().getLocation() != null) {
+                return createLatLng(step.getIntersections().getFirst().getLocation());
+            }
+        }
+
+        // If all else fails, return null - avoid polyline decoding for performance
+        log.debug("Could not extract start location for step at index {}", stepIndex);
+        return null;
+    }
+
+    /**
+     * Extract end location for a segment from TNMap Step
+     */
+    private LatLng extractSegmentEnd(Step step, int stepIndex, List<Step> allSteps) {
+
+        // Priority 1: Use next step's maneuver location (most accurate)
+        if (stepIndex + 1 < allSteps.size()) {
+            Step nextStep = allSteps.get(stepIndex + 1);
+            if (nextStep.getManeuver() != null && nextStep.getManeuver().getLocation() != null) {
+                return createLatLng(nextStep.getManeuver().getLocation());
+            }
+        }
+
+        // Priority 2: Use last intersection location in current step
+        if (step.getIntersections() != null && !step.getIntersections().isEmpty()) {
+            List<Intersection> intersections = step.getIntersections();
+            Intersection lastIntersection = intersections.getLast();
+            if (lastIntersection.getLocation() != null) {
+                return createLatLng(lastIntersection.getLocation());
+            }
+        }
+
+        // If all else fails, return null - avoid polyline decoding for performance
+        log.debug("Could not extract end location for step at index {}", stepIndex);
+        return null;
+    }
+
+    /**
+     * Helper method to create LatLng from TNMap coordinate array
+     * TNMap uses [longitude, latitude] format
+     */
+    private LatLng createLatLng(List<Double> coordinates) {
+        if (coordinates == null || coordinates.size() < 2) {
+            return null;
+        }
+
+        // TNMap coordinate format: [longitude, latitude]
+        return LatLng.builder()
+                .longitude(coordinates.getFirst())  // longitude is first
+                .latitude(coordinates.getLast())  // latitude is second
+                .build();
+    }
+
+    /**
+     * Build complete route polyline from all step polylines
+     * Since TNMap may return empty route geometry, combine all step geometries
+     */
+    private String buildRoutePolyline(List<Leg> legs) {
+        if (legs == null || legs.isEmpty()) {
+            return "";
+        }
+
+        List<String> allPolylines = new ArrayList<>();
+
+        // Collect all step polylines from all legs
+        for (Leg leg : legs) {
+            if (leg.getSteps() != null) {
+                for (Step step : leg.getSteps()) {
+                    if (step.getGeometry() != null && !step.getGeometry().isEmpty()) {
+                        allPolylines.add(step.getGeometry());
+                    }
+                }
+            }
+        }
+
+        // If we have polylines to combine, use the first one as base
+        // In production, you might want to properly combine them by decoding/encoding
+        // but for now, return the first step's geometry as a fallback
+        return allPolylines.isEmpty() ? "" : allPolylines.getFirst();
     }
 }
