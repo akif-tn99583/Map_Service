@@ -3,6 +3,8 @@ package com.technonext.map_service.util;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.model.dto.response.Segment;
+import com.technonext.map_service.model.enums.PlaceCategory;
+import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.network.data.model.distanceMatrixDetails.*;
 import com.technonext.network.data.model.geocode.GeocodeData;
 import com.technonext.network.data.model.geocode.GeocodeResponse;
@@ -84,21 +86,14 @@ public class TNMapConverter {
             }
 
             // Get category from response or use default
-            String category = "poi";
-            if (response.getData().getCategory() != null && !response.getData().getCategory().isEmpty()) {
-                category = response.getData().getCategory();
-            } else if (response.getData().getType() != null && !response.getData().getType().isEmpty()) {
-                category = response.getData().getType();
-            } else if (response.getData().getAddresstype() != null && !response.getData().getAddresstype().isEmpty()) {
-                category = response.getData().getAddresstype();
-            }
+            PlaceCategory category = determinePlaceCategory(response.getData());
 
             return LocationMarker.builder()
                     .lat(lat)
                     .lng(lng)
                     .address(formattedAddress)
-                    .category(category)
-                    .source("map_pin")
+                    .category(List.of(category))
+                    .source(PlaceSource.MAP_PIN)
                     .build();
         } catch (Exception e) {
             log.error("Error converting TN reverse geocode response: {}", e.getMessage());
@@ -134,37 +129,32 @@ public class TNMapConverter {
                     double lat = Double.parseDouble(result.getLat());
                     double lng = Double.parseDouble(result.getLon());
 
-                    // Collect all address components for processing
-                    List<String> addressParts = new ArrayList<>();
-
-                    // Add primary identifiers
-                    addIfNotNull(addressParts, result.getDisplayName());
-                    addIfNotNull(addressParts, result.getName());
-
-                    // Process address components using AddressProcessor
+                    // Use display_name as primary address, fallback to name if not available
                     String formattedAddress;
-                    if (!addressParts.isEmpty()) {
-                        formattedAddress = addressProcessor.processAddress(addressParts);
+                    if (result.getDisplay_name() != null && !result.getDisplay_name().isEmpty()) {
+                        formattedAddress = result.getDisplay_name();
+                    } else if (result.getName() != null && !result.getName().isEmpty()) {
+                        formattedAddress = result.getName();
                     } else {
                         formattedAddress = "Location at " + lat + ", " + lng;
                     }
 
-                    // Determine category
-                    String category = "poi";
-                    if (result.getName() != null && !result.getName().isEmpty()) {
-                        category = result.getName();
-                    }
+                    // Determine category using enum
+                    PlaceCategory category = determinePlaceCategory(result);
 
                     // Create marker and add to list
                     LocationMarker marker = LocationMarker.builder()
                             .lat(lat)
                             .lng(lng)
                             .address(formattedAddress)
-                            .category(category)
-                            .source("map_pin")
+                            .category(List.of(category))
+                            .source(PlaceSource.GEOCODING)
                             .build();
 
                     markers.add(marker);
+                } catch (NumberFormatException e) {
+                    log.warn("Invalid coordinates in geocode result - lat: {}, lon: {}",
+                            result.getLat(), result.getLon());
                 } catch (Exception e) {
                     log.warn("Skipping invalid result in geocode response: {}", e.getMessage());
                 }
@@ -178,6 +168,77 @@ public class TNMapConverter {
     }
 
     /**
+     * Determine PlaceCategory from reverse geocode response data
+     */
+    private PlaceCategory determinePlaceCategory(com.technonext.network.data.model.reversGeocode.Data data) {
+        // Check category field first
+        if (data.getCategory() != null && !data.getCategory().isEmpty()) {
+            return mapStringToPlaceCategory(data.getCategory());
+        }
+
+        // Check type field
+        if (data.getType() != null && !data.getType().isEmpty()) {
+            return mapStringToPlaceCategory(data.getType());
+        }
+
+        // Check addresstype field
+        if (data.getAddresstype() != null && !data.getAddresstype().isEmpty()) {
+            return mapStringToPlaceCategory(data.getAddresstype());
+        }
+
+        // Default to POI
+        return PlaceCategory.POI;
+    }
+
+    /**
+     * Determine PlaceCategory from geocode data
+     */
+    private PlaceCategory determinePlaceCategory(GeocodeData data) {
+        // Check category field first
+        if (data.getCategory() != null && !data.getCategory().isEmpty()) {
+            return mapStringToPlaceCategory(data.getCategory());
+        }
+
+        // Check type field
+        if (data.getType() != null && !data.getType().isEmpty()) {
+            return mapStringToPlaceCategory(data.getType());
+        }
+
+        // Check addressType field
+        if (data.getAddressType() != null && !data.getAddressType().isEmpty()) {
+            return mapStringToPlaceCategory(data.getAddressType());
+        }
+
+        // Default to POI
+        return PlaceCategory.POI;
+    }
+
+    /**
+     * Map string values to PlaceCategory enum
+     */
+    private PlaceCategory mapStringToPlaceCategory(String categoryString) {
+        if (categoryString == null || categoryString.isEmpty()) {
+            return PlaceCategory.POI;
+        }
+
+        String normalized = categoryString.toLowerCase().trim();
+
+        // Map common category strings to enum values
+        return switch (normalized) {
+            case "home", "residential" -> PlaceCategory.HOME;
+            case "work", "office", "business" -> PlaceCategory.WORK;
+            case "airport", "aerodrome" -> PlaceCategory.AIRPORT;
+            case "station", "bus_station", "train_station", "railway_station" -> PlaceCategory.STATION;
+            case "landmark", "monument", "building" -> PlaceCategory.LANDMARK;
+            case "neighborhood", "neighbourhood", "suburb", "locality" -> PlaceCategory.NEIGHBORHOOD;
+            case "poi", "amenity", "tourism", "leisure" -> PlaceCategory.POI;
+            default ->
+                // For any unrecognized category, default to POI
+                    PlaceCategory.POI;
+        };
+    }
+
+    /**
      * Create a default marker when conversion fails
      */
     private LocationMarker createDefaultMarker() {
@@ -185,8 +246,8 @@ public class TNMapConverter {
                 .lat(0)
                 .lng(0)
                 .address("Unknown location")
-                .category("unknown")
-                .source("system")
+                .category(List.of(PlaceCategory.POI))
+                .source(PlaceSource.FALLBACK_STATIC)
                 .build();
     }
 
@@ -303,5 +364,4 @@ public class TNMapConverter {
 
         return segment;
     }
-
 }

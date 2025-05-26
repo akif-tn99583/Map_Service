@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
 import com.technonext.map_service.model.dto.response.Segment;
+import com.technonext.map_service.model.enums.PlaceCategory;
+import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.model.google.SimpleGeocodingResult;
 import lombok.RequiredArgsConstructor;
@@ -23,8 +25,6 @@ import java.util.*;
 public class GoogleMapConverter {
 
     private final ObjectMapper objectMapper;
-
-
     private final AddressProcessor addressProcessor;
 
     /**
@@ -60,8 +60,8 @@ public class GoogleMapConverter {
                     .lat(primary.geometry.location.lat)
                     .lng(primary.geometry.location.lng)
                     .address(finalAddress != null ? finalAddress : "Unknown location")
-                    .category(extractCategoryFromTypes(allTypes))
-                    .source("google_maps")
+                    .category(extractCategoriesFromTypes(allTypes))
+                    .source(PlaceSource.GEOCODING)
                     .build();
 
         } catch (Exception e) {
@@ -70,28 +70,70 @@ public class GoogleMapConverter {
         }
     }
 
-
     /**
-     * Extract category from list of type strings - NO ENUM ISSUES!
+     * Extract categories from list of type strings and map to PlaceCategory enums
      */
-    private String extractCategoryFromTypes(List<String> types) {
+    private List<PlaceCategory> extractCategoriesFromTypes(List<String> types) {
         if (types == null || types.isEmpty()) {
-            return "location";
+            return List.of(PlaceCategory.POI);
         }
 
-        Set<String> categories = new HashSet<>();
+        Set<PlaceCategory> categories = new HashSet<>();
 
         for (String type : types) {
-            String typeStr = type.toLowerCase();
-            // Filter out generic types
-            if (!typeStr.equals("political") &&
-                    !typeStr.equals("establishment") &&
-                    !typeStr.equals("point_of_interest")) {
-                categories.add(typeStr);
+            PlaceCategory category = mapGoogleTypeToPlaceCategory(type);
+            if (category != null) {
+                categories.add(category);
             }
         }
 
-        return categories.isEmpty() ? "location" : String.join(", ", categories);
+        // If no valid categories found, default to POI
+        return categories.isEmpty() ? List.of(PlaceCategory.POI) : new ArrayList<>(categories);
+    }
+
+    /**
+     * Map Google Maps type strings to PlaceCategory enum
+     */
+    private PlaceCategory mapGoogleTypeToPlaceCategory(String googleType) {
+        if (googleType == null || googleType.isEmpty()) {
+            return null;
+        }
+
+        String normalized = googleType.toLowerCase().trim();
+
+        // Skip generic/non-specific types
+        if (normalized.equals("political") ||
+                normalized.equals("establishment") ||
+                normalized.equals("point_of_interest") ||
+                normalized.equals("geocode")) {
+            return null;
+        }
+
+        // Map Google types to our categories
+        return switch (normalized) {
+            // Airport related
+            case "airport" -> PlaceCategory.AIRPORT;
+
+            // Transportation stations
+            case "bus_station", "train_station", "subway_station", "transit_station" -> PlaceCategory.STATION;
+
+            // Landmarks and notable places
+            case "museum", "church", "mosque", "synagogue", "temple", "hindu_temple", "monument", "tourist_attraction",
+                 "place_of_worship" -> PlaceCategory.LANDMARK;
+
+            // Neighborhoods and localities
+            case "neighborhood", "sublocality", "sublocality_level_1", "sublocality_level_2", "locality" ->
+                    PlaceCategory.NEIGHBORHOOD;
+
+            // Business/work related
+            case "office", "business", "corporate_office" -> PlaceCategory.WORK;
+
+            // Residential
+            case "premise", "street_address", "residential" -> PlaceCategory.HOME;
+
+            // Default to POI for other amenities and services
+            default -> PlaceCategory.POI;
+        };
     }
 
     /**
@@ -103,7 +145,6 @@ public class GoogleMapConverter {
         }
         return "OK".equals(response.status) || "ZERO_RESULTS".equals(response.status);
     }
-
 
     /**
      * Parse Places API response to LocationMarkers (for geocoding) - OLD METHOD
@@ -202,14 +243,14 @@ public class GoogleMapConverter {
                 address = result.get("name").asText();
             }
 
-            String category = extractCategoryFromJson(result);
+            List<PlaceCategory> categories = extractCategoriesFromJson(result);
 
             return LocationMarker.builder()
                     .lat(lat)
                     .lng(lng)
                     .address(address)
-                    .category(category)
-                    .source("google_maps")
+                    .category(categories)
+                    .source(PlaceSource.SEARCH)
                     .build();
 
         } catch (Exception e) {
@@ -294,21 +335,19 @@ public class GoogleMapConverter {
         }
     }
 
-    private String extractCategoryFromJson(JsonNode result) {
-        Set<String> categories = new HashSet<>();
+    private List<PlaceCategory> extractCategoriesFromJson(JsonNode result) {
+        Set<PlaceCategory> categories = new HashSet<>();
 
         if (result.has("types") && result.get("types").isArray()) {
             for (JsonNode type : result.get("types")) {
-                String typeStr = type.asText().toLowerCase();
-                if (!typeStr.equals("political") &&
-                        !typeStr.equals("establishment") &&
-                        !typeStr.equals("point_of_interest")) {
-                    categories.add(typeStr);
+                PlaceCategory category = mapGoogleTypeToPlaceCategory(type.asText());
+                if (category != null) {
+                    categories.add(category);
                 }
             }
         }
 
-        return categories.isEmpty() ? "location" : String.join(", ", categories);
+        return categories.isEmpty() ? List.of(PlaceCategory.POI) : new ArrayList<>(categories);
     }
 
     private boolean isSuccessfulResponseJson(JsonNode response) {
@@ -324,8 +363,8 @@ public class GoogleMapConverter {
                 .lat(0.0)
                 .lng(0.0)
                 .address("Unknown location")
-                .category("unknown")
-                .source("google_maps")
+                .category(List.of(PlaceCategory.POI))
+                .source(PlaceSource.FALLBACK_STATIC)
                 .build();
     }
 }
