@@ -7,6 +7,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -22,8 +24,9 @@ public class GeoCoding {
     private String address;
     private String placeId;
     private int searchScore;
+    @ElementCollection
     @Enumerated(EnumType.STRING)
-    private PlaceCategory category;
+    private List<PlaceCategory> category;
     @Enumerated(EnumType.STRING)
     private PlaceSource source;
 }
