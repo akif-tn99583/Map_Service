@@ -19,6 +19,9 @@ public class GeoCoding {
     private String name;
     private Double latitude;
     private Double longitude;
+    private String address;
+    private String placeId;
+    private int searchScore;
     @Enumerated(EnumType.STRING)
     private PlaceCategory category;
     @Enumerated(EnumType.STRING)
