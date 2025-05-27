@@ -1,9 +1,6 @@
 package com.technonext.map_service.util;
 
-import com.technonext.map_service.model.dto.response.LatLng;
-import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.map_service.model.dto.response.RouteDto;
-import com.technonext.map_service.model.dto.response.Segment;
+import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.network.data.model.distanceMatrixDetails.*;
@@ -253,14 +250,14 @@ public class TNMapConverter {
     }
 
     /**
-     * Convert TN Map distance matrix details response to List of RouteDto
+     * Convert TN Map distance matrix details response to RouteResponseDto
      */
-    public List<RouteDto> fromDistanceMatrixDetails(DistanceMatrixDetailsResponse response) {
+    public RouteResponseDto fromDistanceMatrixDetails(DistanceMatrixDetailsResponse response, LatLng startLocation, LatLng endLocation) {
         try {
             if (response == null || !response.getStatus() ||
                     response.getData() == null || response.getData().getRouteResponse() == null) {
                 log.warn("Empty or invalid distance matrix details response from TNMap");
-                return Collections.emptyList();
+                return createEmptyRouteResponse(startLocation, endLocation);
             }
 
             RouteResponse routeResponse = response.getData().getRouteResponse();
@@ -268,7 +265,7 @@ public class TNMapConverter {
             // Check if routes are available
             if (routeResponse.getRoutes() == null || routeResponse.getRoutes().isEmpty()) {
                 log.warn("No routes found in TNMap response");
-                return Collections.emptyList();
+                return createEmptyRouteResponse(startLocation, endLocation);
             }
 
             // Convert ALL routes from TNMap response
@@ -285,12 +282,39 @@ public class TNMapConverter {
                 }
             }
 
-            return routes;
+            // Build the complete response
+            return RouteResponseDto.builder()
+                    .startLocation(startLocation)
+                    .endLocation(endLocation)
+                    .routes(routes)
+                    .build();
 
         } catch (Exception e) {
             log.error("Error converting TN distance matrix details response: {}", e.getMessage());
-            return Collections.emptyList();
+            return createEmptyRouteResponse(startLocation, endLocation);
         }
+    }
+
+    /**
+     * Create empty route response when conversion fails
+     */
+    private RouteResponseDto createEmptyRouteResponse(LatLng startLocation, LatLng endLocation) {
+        return RouteResponseDto.builder()
+                .startLocation(startLocation != null ? startLocation : createDefaultLatLng())
+                .endLocation(endLocation != null ? endLocation : createDefaultLatLng())
+                .routes(Collections.emptyList())
+                .build();
+    }
+
+    /**
+     * Create default LatLng when needed
+     */
+    private LatLng createDefaultLatLng() {
+        return LatLng.builder()
+                .latitude(0.0)
+                .longitude(0.0)
+                .name("")
+                .build();
     }
 
     /**
@@ -441,7 +465,8 @@ public class TNMapConverter {
         // TNMap coordinate format: [longitude, latitude]
         return LatLng.builder()
                 .longitude(coordinates.getFirst())  // longitude is first
-                .latitude(coordinates.getLast())  // latitude is second
+                .latitude(coordinates.getLast())   // latitude is second
+                .name("")  // Default empty name
                 .build();
     }
 

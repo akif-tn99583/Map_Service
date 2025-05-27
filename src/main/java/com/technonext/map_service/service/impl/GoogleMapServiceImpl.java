@@ -3,7 +3,7 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.map_service.model.dto.response.RouteDto;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.util.GoogleMapConverter;
@@ -40,19 +40,19 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
         return callGoogleMaps(client ->
                 client.get()
-                            .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
-                                    .queryParam("query", query)
-                                    .queryParam("language", language)
-                                    .queryParam("key", apiKey)
-                                    .build())
-                            .retrieve()
-                            .bodyToMono(String.class)  // deserialize whole response
-                            .map(response ->
+                        .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
+                                .queryParam("query", query)
+                                .queryParam("language", language)
+                                .queryParam("key", apiKey)
+                                .build())
+                        .retrieve()
+                        .bodyToMono(String.class)  // deserialize whole response
+                        .map(response ->
                                 // map array to list of your DTOs
                                 googleMapConverter.parseToLocationMarkers(response, limit)
-                            )
-                            .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
-                            .doOnError(err -> log.error("Places search failed for query: {}", query, err))
+                        )
+                        .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
+                        .doOnError(err -> log.error("Places search failed for query: {}", query, err))
         );
     }
 
@@ -76,7 +76,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     }
 
     @Override
-    public CompletableFuture<List<RouteDto>> getDirections(
+    public CompletableFuture<RouteResponseDto> getDirections(
             double fromLat, double fromLon, double toLat, double toLon, String mode) {
 
         log.info("Getting directions from {},{} to {},{}, mode: {}", fromLat, fromLon, toLat, toLon, mode);
@@ -91,8 +91,8 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                                 .build())
                         .retrieve()
                         .bodyToMono(String.class)
-                        .map(googleMapConverter::parseToRouteDtos)
-                        .doOnSuccess(routes -> log.info("Directions successful: {} route(s)", routes.size()))
+                        .map(googleMapConverter::parseToRouteResponseDto)
+                        .doOnSuccess(routes -> log.info("Directions successful: {} route(s)", routes.getRoutes().size()))
                         .doOnError(error -> log.error("Directions failed for route: ({},{}) to ({},{})",
                                 fromLat, fromLon, toLat, toLon, error))
         );

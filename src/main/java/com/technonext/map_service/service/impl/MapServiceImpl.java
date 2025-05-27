@@ -2,7 +2,7 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.map_service.model.dto.response.RouteDto;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
@@ -44,7 +44,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public List<RouteDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+    public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         return executeWithFallback(
                 "Distance matrix details",
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),

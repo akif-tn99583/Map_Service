@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.dto.response.Segment;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
@@ -188,19 +189,45 @@ public class GoogleMapConverter {
     }
 
     /**
-     * Parse Directions API response to RouteDtos with start/end coordinates
+     * Parse Directions API response to RouteResponseDto with start/end coordinates
      */
-    public List<RouteDto> parseToRouteDtos(String jsonString) {
+    public RouteResponseDto parseToRouteResponseDto(String jsonString) {
         try {
             JsonNode root = objectMapper.readTree(jsonString);
 
             if (isFailedResponse(root)) {
-                return Collections.emptyList();
+                return createEmptyRouteResponse();
             }
 
             JsonNode routes = root.get("routes");
-            if (routes == null || !routes.isArray()) {
-                return Collections.emptyList();
+            if (routes == null || !routes.isArray() || routes.isEmpty()) {
+                return createEmptyRouteResponse();
+            }
+
+            // Extract start and end locations from the first route
+            LatLng startLocation = null;
+            LatLng endLocation = null;
+
+            JsonNode firstRoute = routes.get(0);
+            if (firstRoute.has("legs") && firstRoute.get("legs").isArray()) {
+                JsonNode legs = firstRoute.get("legs");
+                if (!legs.isEmpty()) {
+                    // Start location from first leg
+                    JsonNode firstLeg = legs.get(0);
+                    if (firstLeg.has("start_location")) {
+                        String startAddress = firstLeg.has("start_address") ?
+                                firstLeg.get("start_address").asText() : "";
+                        startLocation = createLatLngFromJson(firstLeg.get("start_location"), startAddress);
+                    }
+
+                    // End location from last leg
+                    JsonNode lastLeg = legs.get(legs.size() - 1);
+                    if (lastLeg.has("end_location")) {
+                        String endAddress = lastLeg.has("end_address") ?
+                                lastLeg.get("end_address").asText() : "";
+                        endLocation = createLatLngFromJson(lastLeg.get("end_location"), endAddress);
+                    }
+                }
             }
 
             List<RouteDto> routeDtos = new ArrayList<>();
@@ -216,11 +243,15 @@ public class GoogleMapConverter {
                 }
             }
 
-            return routeDtos;
+            return RouteResponseDto.builder()
+                    .startLocation(startLocation != null ? startLocation : createDefaultLatLng())
+                    .endLocation(endLocation != null ? endLocation : createDefaultLatLng())
+                    .routes(routeDtos)
+                    .build();
 
         } catch (Exception e) {
             log.error("Error parsing directions response: {}", e.getMessage());
-            return Collections.emptyList();
+            return createEmptyRouteResponse();
         }
     }
 
@@ -315,8 +346,8 @@ public class GoogleMapConverter {
             double distance = 0;
             double duration = 0;
             String polyline = null;
-            com.technonext.map_service.model.dto.response.LatLng startLocation = null;
-            com.technonext.map_service.model.dto.response.LatLng endLocation = null;
+            LatLng startLocation = null;
+            LatLng endLocation = null;
 
             // Extract distance
             if (step.has("distance")) {
@@ -335,24 +366,12 @@ public class GoogleMapConverter {
 
             // Extract start location
             if (step.has("start_location")) {
-                JsonNode startLoc = step.get("start_location");
-                if (startLoc.has("lat") && startLoc.has("lng")) {
-                    startLocation = LatLng.builder()
-                            .latitude(startLoc.get("lat").asDouble())
-                            .longitude(startLoc.get("lng").asDouble())
-                            .build();
-                }
+                startLocation = createLatLngFromJson(step.get("start_location"), "");
             }
 
             // Extract end location
             if (step.has("end_location")) {
-                JsonNode endLoc = step.get("end_location");
-                if (endLoc.has("lat") && endLoc.has("lng")) {
-                    endLocation = LatLng.builder()
-                            .latitude(endLoc.get("lat").asDouble())
-                            .longitude(endLoc.get("lng").asDouble())
-                            .build();
-                }
+                endLocation = createLatLngFromJson(step.get("end_location"), "");
             }
 
             return Segment.builder()
@@ -367,6 +386,43 @@ public class GoogleMapConverter {
             log.warn("Error creating Segment from JSON: {}", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Helper method to create LatLng from JSON location node
+     */
+    private LatLng createLatLngFromJson(JsonNode locationNode, String name) {
+        if (locationNode == null || !locationNode.has("lat") || !locationNode.has("lng")) {
+            return null;
+        }
+
+        return LatLng.builder()
+                .latitude(locationNode.get("lat").asDouble())
+                .longitude(locationNode.get("lng").asDouble())
+                .name(name != null ? name : "")
+                .build();
+    }
+
+    /**
+     * Create empty route response when conversion fails
+     */
+    private RouteResponseDto createEmptyRouteResponse() {
+        return RouteResponseDto.builder()
+                .startLocation(createDefaultLatLng())
+                .endLocation(createDefaultLatLng())
+                .routes(Collections.emptyList())
+                .build();
+    }
+
+    /**
+     * Create default LatLng when needed
+     */
+    private LatLng createDefaultLatLng() {
+        return LatLng.builder()
+                .latitude(0.0)
+                .longitude(0.0)
+                .name("")
+                .build();
     }
 
     private List<PlaceCategory> extractCategoriesFromJson(JsonNode result) {

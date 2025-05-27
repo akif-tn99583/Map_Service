@@ -4,7 +4,7 @@ import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.common.constant.MessageConstants;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.map_service.model.dto.response.RouteDto;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -74,7 +74,7 @@ public class MapsController {
 
     @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-    public ResponseEntity<ApiResponse<List<RouteDto>>> getDistanceMatrixDetails(
+    public ResponseEntity<ApiResponse<RouteResponseDto>> getDistanceMatrixDetails(
             @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
             @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
             @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
