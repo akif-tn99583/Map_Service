@@ -45,29 +45,29 @@ public class TNMapServiceImpl implements TNMapService {
         return callSdk(callback -> sdk.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode, callback));
     }
 
-    //Todo: Uncomment when distance matrix details are enabled in TNMap SDK
-    @Override
-    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        CompletableFuture<DistanceMatrixDetailsResponse> future = callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
-        return future.thenApply(distanceMatrixDetailsResponse -> tnMapConverter.fromDistanceMatrixDetails(distanceMatrixDetailsResponse,
-                LatLng.builder()
-                        .latitude(fromLat)
-                        .longitude(fromLon)
-                        .name("")
-                        .build(),
-                LatLng.builder()
-                        .latitude(toLat)
-                        .longitude(toLon)
-                        .build()));
-    }
-
+//    //Todo: Uncomment when distance matrix details are enabled in TNMap SDK
 //    @Override
 //    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-//        // Always force fallback to Google Maps for distance matrix details
-//        CompletableFuture<RouteResponseDto> future = new CompletableFuture<>();
-//        future.completeExceptionally(new ServiceException("TNMap distance matrix details disabled - using Google fallback"));
-//        return future;
+//        CompletableFuture<DistanceMatrixDetailsResponse> future = callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
+//        return future.thenApply(distanceMatrixDetailsResponse -> tnMapConverter.fromDistanceMatrixDetails(distanceMatrixDetailsResponse,
+//                LatLng.builder()
+//                        .latitude(fromLat)
+//                        .longitude(fromLon)
+//                        .name("")
+//                        .build(),
+//                LatLng.builder()
+//                        .latitude(toLat)
+//                        .longitude(toLon)
+//                        .build()));
 //    }
+
+    @Override
+    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        // Always force fallback to Google Maps for distance matrix details
+        CompletableFuture<RouteResponseDto> future = new CompletableFuture<>();
+        future.completeExceptionally(new ServiceException("TNMap distance matrix details disabled - using Google fallback"));
+        return future;
+    }
 
     private <T> CompletableFuture<T> callSdk(Consumer<TNMapSDK.ResponseCallback<T>> sdkMethod) {
         CompletableFuture<T> future = new CompletableFuture<>();
