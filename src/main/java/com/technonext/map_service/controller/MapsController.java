@@ -5,6 +5,7 @@ import com.technonext.map_service.common.constant.MessageConstants;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
+import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -79,13 +80,13 @@ public class MapsController {
             @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
             @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
             @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-            @Parameter(description = "Travel mode", example = "walking") @RequestParam(defaultValue = "walking") String mode) {
+            @Parameter(description = "Travel mode", example = "WALKING") @RequestParam(defaultValue = "WALKING") TravelMode mode) {
 
         log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode)
+                        mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode.name())
                 )
         );
     }
