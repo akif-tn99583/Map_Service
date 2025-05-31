@@ -16,4 +16,10 @@ public class AppRoutes {
         public static final String GEO_FENCE = "/geo-fence";
         public static final String ROUTE_PROFILE = "/route-profile";
     }
+
+    // Add this to your existing AppRoutes.java class
+    public static class AnalyticsController {
+        public static final String BASE_PATH = "/analytics";
+        public static final String TRIP_EVENT = "/trip-event";
+    }
 }
