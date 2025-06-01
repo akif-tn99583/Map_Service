@@ -14,7 +14,9 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 import static com.technonext.map_service.common.constant.CacheConstants.LAT_LON_DATA;
 
@@ -42,21 +44,33 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
         return CompletableFuture.supplyAsync(() -> {
             String normalizedLatLon = lat + "_" + lon;
-
-            if (geoCodingRepository.existsByNormalizedLatLon(normalizedLatLon)) {
                 GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
                 return new LocationMarker(geo);
-            }
-
-            return null;
         });
     }
 
     @Override
-    public CompletableFuture<GeoCoding> saveLocationData(LocationMarker locationMarker) {
-        return CompletableFuture.supplyAsync(() ->
-                geoCodingRepository.save(geoCodingFromLocationMarker(locationMarker))
-        );
+    public CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarkers) {
+        return CompletableFuture.supplyAsync(() -> {
+            // Step 1: Get all normalized lat/lon keys
+            List<String> normalizedKeys = locationMarkers.stream()
+                    .map(marker -> marker.getLat() + "_" + marker.getLng())
+                    .toList();
+
+            // Step 2: Fetch existing entries in one call
+            List<GeoCoding> existing = geoCodingRepository.findAllByNormalizedLatLonIn(normalizedKeys);
+            Set<String> existingKeys = existing.stream()
+                    .map(GeoCoding::getNormalizedLatLon)
+                    .collect(Collectors.toSet());
+
+            // Step 3: Filter only new ones
+            List<GeoCoding> toSave = locationMarkers.stream()
+                    .map(this::geoCodingFromLocationMarker)
+                    .filter(g -> !existingKeys.contains(g.getNormalizedLatLon()))
+                    .toList();
+
+            return geoCodingRepository.saveAll(toSave);
+        });
     }
 
     @Override

@@ -6,6 +6,7 @@ import org.springframework.data.cassandra.repository.CassandraRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,4 +18,6 @@ public interface GeoCodingRepository extends CassandraRepository<GeoCoding, UUID
     List<GeoCoding> findAllByNameStartingWith(String name, Limit limit);
 
     GeoCoding findByNormalizedLatLon(String normalizedLatLon);
+
+    List<GeoCoding> findAllByNormalizedLatLonIn(Collection<String> normalizedLatLons);
 }

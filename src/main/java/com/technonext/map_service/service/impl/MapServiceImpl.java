@@ -51,28 +51,38 @@ public class MapServiceImpl implements MapService {
     public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         return executeWithFallback(
                 "Distance matrix details",
-                null,
+                () -> CompletableFuture.failedFuture(new RuntimeException("Local DB not available")),
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
                 () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
         );
     }
 
     private <T> T executeWithFallback(String operationName,
-                                                   Supplier<CompletableFuture<T>> localDbCall,
-                                                   Supplier<CompletableFuture<T>> tnMapCall,
-                                                   Supplier<CompletableFuture<T>> googleMapCall) {
+                                      Supplier<CompletableFuture<T>> localDbCall,
+                                      Supplier<CompletableFuture<T>> tnMapCall,
+                                      Supplier<CompletableFuture<T>> googleMapCall) {
         try {
             log.info("Starting operation: {}", operationName);
 
-            CompletableFuture<T> future = tnMapCall.get()
-                    .handle((result, ex) -> {
-                        if (ex == null) {
-                            return CompletableFuture.completedFuture(result);
+            CompletableFuture<T> future = localDbCall.get()
+                    .handle((localResult, localEx) -> {
+                        if (localEx == null) {
+                            log.info("{} succeeded via local DB", operationName);
+                            return CompletableFuture.completedFuture(localResult);
                         } else {
-                            log.warn("{} failed, falling back to Google: {}", operationName, ex.getMessage());
-                            return googleMapCall.get();
+                            log.warn("{} local DB failed, trying TNMap: {}", operationName, localEx.getMessage());
+                            return tnMapCall.get()
+                                    .handle((tnResult, tnEx) -> {
+                                        if (tnEx == null) {
+                                            log.info("{} succeeded via TNMap", operationName);
+                                            return CompletableFuture.completedFuture(tnResult);
+                                        } else {
+                                            log.warn("{} TNMap failed, trying GoogleMap: {}", operationName, tnEx.getMessage());
+                                            return googleMapCall.get();
+                                        }
+                                    }).thenCompose(f -> f);
                         }
-                    }).thenCompose(fallbackFuture -> fallbackFuture)
+                    }).thenCompose(f -> f)
                     .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -85,4 +95,5 @@ public class MapServiceImpl implements MapService {
             throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
         }
     }
+
 }
