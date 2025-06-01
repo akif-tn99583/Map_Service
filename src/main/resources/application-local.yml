@@ -10,14 +10,27 @@ google:
 server:
   port: 8081
 
+#spring:
+#  datasource:
+#    url: jdbc:postgresql://localhost:5432/geo_code_database # Use a local database for development
+#    username: ${DB_USERNAME:geo_coder}  # Environment variable fallback
+#    password: ${DB_PASSWORD:geo_coder}  # Environment variable fallback
+#  data:
+#    jdbc:
+#      dialect: postgresql
 spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/geo_code_database # Use a local database for development
-    username: ${DB_USERNAME:geo_coder}  # Environment variable fallback
-    password: ${DB_PASSWORD:geo_coder}  # Environment variable fallback
-  data:
-    jdbc:
-      dialect: postgresql
+  cassandra:
+    port: 9042
+    keyspace-name: geo_keyspace
+    contact-points: localhost
+    schema-action: create_if_not_exists
+    local-datacenter: datacenter1
   jpa:
     hibernate:
       ddl-auto: update
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0

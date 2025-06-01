@@ -1,32 +1,41 @@
 package com.technonext.map_service.model.entity;
 
-import com.technonext.map_service.model.enums.PlaceCategory;
-import com.technonext.map_service.model.enums.PlaceSource;
-import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.data.cassandra.core.mapping.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @Data
-@AllArgsConstructor
 @NoArgsConstructor
-@Entity
-@Table(name = "geo-coding")
+@AllArgsConstructor
+@Table("geo_coding") // Cassandra tables should be snake_case
 public class GeoCoding {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+
+    @PrimaryKey
+    private UUID id; // No auto-generation — must set manually
+
+    @Column("place_id")
+    private String placeId;
+
     private String name;
     private Double latitude;
     private Double longitude;
-    private String address;
-    private String placeId;
+    private String normalizedLatLon;
+
+    @Column("zone_id")
+    private String zoneId;
+
+    @Column("search_score")
     private int searchScore;
-    @ElementCollection
-    @Enumerated(EnumType.STRING)
-    private List<PlaceCategory> category;
-    @Enumerated(EnumType.STRING)
-    private PlaceSource source;
+
+    // Flattened list of strings (enums stored as strings)
+    @Column("category")
+    private List<String> category;
+
+
+    @Column("source")
+    private String source; // Store enum as String
 }

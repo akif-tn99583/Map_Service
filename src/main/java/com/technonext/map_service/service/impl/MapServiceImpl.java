@@ -4,6 +4,7 @@ import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
+import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class MapServiceImpl implements MapService {
 
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
+    private final LocalMapService localMapService;
 
     private static final int TIMEOUT_SECONDS = 30;
 
@@ -29,6 +31,7 @@ public class MapServiceImpl implements MapService {
     public LocationMarker getReverseGeocode(double lat, double lon, String language) {
         return executeWithFallback(
                 "Reverse geocode",
+                () -> localMapService.reverseGeocode(lat,lon, language),
                 () -> tnMapService.reverseGeocode(lat, lon, language),
                 () -> googleMapService.reverseGeocode(lat, lon, language)
         );
@@ -38,6 +41,7 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getGeocode(String query, String language, int limit) {
         return executeWithFallback(
                 "Geocode",
+                () -> localMapService.geocode(query, language, limit),
                 () -> tnMapService.geocode(query, language, limit),
                 () -> googleMapService.geocode(query, language, limit)
         );
@@ -47,12 +51,14 @@ public class MapServiceImpl implements MapService {
     public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
         return executeWithFallback(
                 "Distance matrix details",
+                null,
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
                 () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
         );
     }
 
     private <T> T executeWithFallback(String operationName,
+                                                   Supplier<CompletableFuture<T>> localDbCall,
                                                    Supplier<CompletableFuture<T>> tnMapCall,
                                                    Supplier<CompletableFuture<T>> googleMapCall) {
         try {

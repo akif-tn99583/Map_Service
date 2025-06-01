@@ -1,14 +1,22 @@
 package com.technonext.map_service.service.impl;
 
+import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.entity.GeoCoding;
+import com.technonext.map_service.model.enums.PlaceCategory;
+import com.technonext.map_service.redis.service.RedisService;
 import com.technonext.map_service.repository.GeoCodingRepository;
+import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+
+import static com.technonext.map_service.common.constant.CacheConstants.LAT_LON_DATA;
 
 @Service
 @RequiredArgsConstructor
@@ -16,25 +24,62 @@ import java.util.concurrent.CompletableFuture;
 public class LocalDbMapServiceImpl implements LocalMapService {
 
     private final GeoCodingRepository geoCodingRepository;
+    private final RedisService redisService;
+    private final H3Service h3Service;
 
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        return null;
+        return CompletableFuture.supplyAsync( () ->
+                    geoCodingRepository.findAllByNameStartingWith(query, Limit.of(limit))
+                            .stream()
+                            .map(LocationMarker::new)
+                            .toList()
+                );
     }
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
-        return null;
+        return CompletableFuture.supplyAsync(() -> {
+            String normalizedLatLon = lat + "_" + lon;
+
+            if (geoCodingRepository.existsByNormalizedLatLon(normalizedLatLon)) {
+                GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
+                return new LocationMarker(geo);
+            }
+
+            return null;
+        });
     }
 
     @Override
-    public LocationMarker saveGeoCode(double lat, double lon, String language) {
-        return null;
+    public CompletableFuture<GeoCoding> saveLocationData(LocationMarker locationMarker) {
+        return CompletableFuture.supplyAsync(() ->
+                geoCodingRepository.save(geoCodingFromLocationMarker(locationMarker))
+        );
     }
 
     @Override
     public List<LocationMarker> getSuggestedGeoCodeList(String query, String language, int limit) {
         return List.of();
+    }
+
+    private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker){
+
+        GeoCoding geoCoding = new GeoCoding();
+
+        geoCoding.setId(Uuids.timeBased() );
+        geoCoding.setPlaceId ( locationMarker.getPlaceId() );
+        geoCoding.setName ( locationMarker.getAddress() );
+        geoCoding.setLatitude ( locationMarker.getLat() );
+        geoCoding.setLongitude ( locationMarker.getLng() );
+        geoCoding.setNormalizedLatLon( locationMarker.getLat() + "_" + locationMarker.getLng() );
+        geoCoding.setZoneId ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
+        geoCoding.setCategory( locationMarker.getCategory().stream().map(PlaceCategory::name).toList() );
+        geoCoding.setSource( locationMarker.getSource().name() );
+        geoCoding.setSearchScore(0);
+
+        return geoCoding;
+
     }
 }

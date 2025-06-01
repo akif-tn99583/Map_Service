@@ -1,10 +1,20 @@
 package com.technonext.map_service.repository;
 
+import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.cassandra.repository.CassandraRepository;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 
-@Repository
-public interface GeoCodingRepository extends JpaRepository<GeoCoding,Long> {
+import java.util.List;
+import java.util.UUID;
 
+@Repository
+public interface GeoCodingRepository extends CassandraRepository<GeoCoding, UUID> {
+
+    Boolean existsByNormalizedLatLon(String normalizedLatLon);
+
+    List<GeoCoding> findAllByNameStartingWith(String name, Limit limit);
+
+    GeoCoding findByNormalizedLatLon(String normalizedLatLon);
 }
