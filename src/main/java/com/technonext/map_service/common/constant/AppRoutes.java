@@ -2,8 +2,10 @@ package com.technonext.map_service.common.constant;
 
 public class AppRoutes {
 
+    private static final String API_BASE = "/mapsapi/api/v1";
+
     public static class MapsController {
-        public static final String ROOT_URL = "/mapsapi/api/v1/maps";
+        public static final String ROOT_URL = API_BASE + "/maps";
         public static final String PLACES_SEARCH = "/places/search";
         public static final String DIRECTIONS = "/directions";
         public static final String GEOCODE = "/reverse";
@@ -17,9 +19,8 @@ public class AppRoutes {
         public static final String ROUTE_PROFILE = "/route-profile";
     }
 
-    // Add this to your existing AppRoutes.java class
     public static class AnalyticsController {
-        public static final String BASE_PATH = "/analytics";
+        public static final String ROOT_URL = API_BASE + "/analytics";
         public static final String TRIP_EVENT = "/trip-event";
     }
 }

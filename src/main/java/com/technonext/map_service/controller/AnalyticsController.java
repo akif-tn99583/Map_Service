@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
-@RequestMapping(AppRoutes.AnalyticsController.BASE_PATH)
+@RequestMapping(AppRoutes.AnalyticsController.ROOT_URL)
 @RequiredArgsConstructor
 public class AnalyticsController {
 
