@@ -33,8 +33,8 @@ public class MapsController {
     @Operation(summary = "Reverse Geocoding", description = "Convert latitude and longitude to a readable address.")
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
     public ResponseEntity<ApiResponse<LocationMarker>> reverseGeocode(
-            @Parameter(description = "Latitude", example = "23.8103") @RequestParam double lat,
-            @Parameter(description = "Longitude", example = "90.4125") @RequestParam double lon,
+            @Parameter(description = "Latitude", example = "23.748376") @RequestParam double lat,
+            @Parameter(description = "Longitude", example = "90.384253") @RequestParam double lon,
             @Parameter(description = "Language code (ISO 639-1)", example = "en") @RequestParam(defaultValue = "en") String language) {
 
         log.info("Reverse geocode: lat={}, lon={}, language={}", lat, lon, language);
@@ -76,9 +76,9 @@ public class MapsController {
     @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
     @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
     public ResponseEntity<ApiResponse<RouteResponseDto>> getDistanceMatrixDetails(
-            @Parameter(description = "From latitude", example = "23.8100337") @RequestParam double fromLat,
-            @Parameter(description = "From longitude", example = "90.4164449") @RequestParam double fromLon,
-            @Parameter(description = "To latitude", example = "23.8029085") @RequestParam double toLat,
+            @Parameter(description = "From latitude", example = "23.810034") @RequestParam double fromLat,
+            @Parameter(description = "From longitude", example = "90.416445") @RequestParam double fromLon,
+            @Parameter(description = "To latitude", example = "23.802909") @RequestParam double toLat,
             @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
             @Parameter(description = "Travel mode", example = "WALKING") @RequestParam(defaultValue = "WALKING") TravelMode mode) {
 

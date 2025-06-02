@@ -1,7 +1,7 @@
 package com.technonext.map_service.repository;
 
-import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
+import org.springframework.data.cassandra.repository.AllowFiltering;
 import org.springframework.data.cassandra.repository.CassandraRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
@@ -19,5 +19,7 @@ public interface GeoCodingRepository extends CassandraRepository<GeoCoding, UUID
 
     GeoCoding findByNormalizedLatLon(String normalizedLatLon);
 
+    //Todo: need to check if this is working fine
+    @AllowFiltering
     List<GeoCoding> findAllByNormalizedLatLonIn(Collection<String> normalizedLatLons);
 }

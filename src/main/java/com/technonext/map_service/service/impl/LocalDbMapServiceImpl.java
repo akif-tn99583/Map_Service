@@ -64,6 +64,10 @@ public class LocalDbMapServiceImpl implements LocalMapService {
         return CompletableFuture.supplyAsync(() -> {
             // Step 1: Get all normalized lat/lon keys
             List<String> normalizedKeys = locationMarkers.stream()
+                    .peek(marker -> {
+                        marker.setLat(Double.parseDouble(String.format("%.6f", marker.getLat())));
+                        marker.setLng(Double.parseDouble(String.format("%.6f", marker.getLng())));
+                    })
                     .map(marker -> marker.getLat() + "_" + marker.getLng())
                     .toList();
 
@@ -95,9 +99,9 @@ public class LocalDbMapServiceImpl implements LocalMapService {
         geoCoding.setId(Uuids.timeBased() );
         geoCoding.setPlaceId ( locationMarker.getPlaceId() );
         geoCoding.setName ( locationMarker.getAddress() );
-        geoCoding.setLatitude ( locationMarker.getLat() );
-        geoCoding.setLongitude ( locationMarker.getLng() );
-        geoCoding.setNormalizedLatLon( locationMarker.getLat() + "_" + locationMarker.getLng() );
+        geoCoding.setLatitude(Double.parseDouble(String.format("%.6f", locationMarker.getLat())));
+        geoCoding.setLongitude(Double.parseDouble(String.format("%.6f", locationMarker.getLng())));
+        geoCoding.setNormalizedLatLon( geoCoding.getLatitude() + "_" + geoCoding.getLongitude() );
         geoCoding.setZoneId ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
         geoCoding.setCategory( locationMarker.getCategory().stream().map(PlaceCategory::name).toList() );
         geoCoding.setSource( locationMarker.getSource().name() );
