@@ -6,6 +6,7 @@ import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
+import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.GoogleMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +27,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     private final WebClient webClient;
     private final GoogleMapConverter googleMapConverter;
+    private final LocalMapService localMapService;
 
     @Value("${google.maps.api-key}")
     private String apiKey;
@@ -53,7 +55,16 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                         )
                         .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
                         .doOnError(err -> log.error("Places search failed for query: {}", query, err))
-        );
+        ).thenApply(locationMarkers -> {
+            // Save to local DB asynchronously without blocking the response
+            localMapService.saveLocationData(locationMarkers)
+                    .exceptionally(throwable -> {
+                        log.warn("Failed to save geocode results to local DB", throwable);
+                        return null; // Don't fail the main flow
+                    });
+
+            return locationMarkers; // Return the original data unchanged
+        });
     }
 
     @Override
@@ -72,7 +83,16 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                         .map(googleMapConverter::fromSimpleGeocodingResponse)
                         .doOnSuccess(marker -> log.info("Reverse geocoding successful: {}", marker.getAddress()))
                         .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}", lat, lon, error))
-        );
+        ).thenApply(locationMarker -> {
+            // Save to local DB asynchronously without blocking the response
+            localMapService.saveLocationData(List.of(locationMarker))
+                    .exceptionally(throwable -> {
+                        log.warn("Failed to save reverse geocode result to local DB", throwable);
+                        return null; // Don't fail the main flow
+                    });
+
+            return locationMarker; // Return the original data unchanged
+        });
     }
 
     @Override

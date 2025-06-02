@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.datastax.oss.driver.api.core.uuid.Uuids;
+import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
 import com.technonext.map_service.model.enums.PlaceCategory;
@@ -18,8 +19,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-import static com.technonext.map_service.common.constant.CacheConstants.LAT_LON_DATA;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -32,20 +31,31 @@ public class LocalDbMapServiceImpl implements LocalMapService {
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        return CompletableFuture.supplyAsync( () ->
-                    geoCodingRepository.findAllByNameStartingWith(query, Limit.of(limit))
-                            .stream()
-                            .map(LocationMarker::new)
-                            .toList()
-                );
+        return CompletableFuture.supplyAsync(() -> {
+            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWith(query, Limit.of(limit))
+                    .stream()
+                    .map(LocationMarker::new)
+                    .toList();
+
+            if (results.isEmpty()) {
+                throw new ServiceException("No data found in local DB", null);
+            }
+
+            return results;
+        });
     }
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
         return CompletableFuture.supplyAsync(() -> {
             String normalizedLatLon = lat + "_" + lon;
-                GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
-                return new LocationMarker(geo);
+            GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
+
+            if (geo == null) {
+                throw new ServiceException("No data found in local DB", null);
+            }
+
+            return new LocationMarker(geo);
         });
     }
 

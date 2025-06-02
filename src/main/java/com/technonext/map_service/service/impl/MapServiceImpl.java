@@ -29,9 +29,9 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(double lat, double lon, String language) {
-        return executeWithFallback(
+        return executeWithTripleFallback(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(lat,lon, language),
+                () -> localMapService.reverseGeocode(lat, lon, language),
                 () -> tnMapService.reverseGeocode(lat, lon, language),
                 () -> googleMapService.reverseGeocode(lat, lon, language)
         );
@@ -39,7 +39,7 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(String query, String language, int limit) {
-        return executeWithFallback(
+        return executeWithTripleFallback(
                 "Geocode",
                 () -> localMapService.geocode(query, language, limit),
                 () -> tnMapService.geocode(query, language, limit),
@@ -49,44 +49,46 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        return executeWithFallback(
+        return executeWithTripleFallback(
                 "Distance matrix details",
-                () -> CompletableFuture.failedFuture(new RuntimeException("Local DB not available")),
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
                 () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
         );
     }
 
-    private <T> T executeWithFallback(String operationName,
-                                      Supplier<CompletableFuture<T>> localDbCall,
-                                      Supplier<CompletableFuture<T>> tnMapCall,
-                                      Supplier<CompletableFuture<T>> googleMapCall) {
+    // New triple fallback method
+    private <T> T executeWithTripleFallback(String operationName,
+                                            Supplier<CompletableFuture<T>> localCall,
+                                            Supplier<CompletableFuture<T>> tnMapCall,
+                                            Supplier<CompletableFuture<T>> googleMapCall) {
         try {
             log.info("Starting operation: {}", operationName);
 
-            CompletableFuture<T> future = localDbCall.get()
-                    .handle((localResult, localEx) -> {
-                        if (localEx == null) {
-                            log.info("{} succeeded via local DB", operationName);
-                            return CompletableFuture.completedFuture(localResult);
+            CompletableFuture<T> future = localCall.get()
+                    .handle((result, ex) -> {
+                        if (ex == null) {
+                            log.info("{} succeeded with local DB", operationName);
+                            return CompletableFuture.completedFuture(result);
                         } else {
-                            log.warn("{} local DB failed, trying TNMap: {}", operationName, localEx.getMessage());
+                            log.info("{} failed with local DB, trying TN Maps", operationName);
                             return tnMapCall.get()
                                     .handle((tnResult, tnEx) -> {
                                         if (tnEx == null) {
-                                            log.info("{} succeeded via TNMap", operationName);
+                                            log.info("{} succeeded with TN Maps", operationName);
                                             return CompletableFuture.completedFuture(tnResult);
                                         } else {
-                                            log.warn("{} TNMap failed, trying GoogleMap: {}", operationName, tnEx.getMessage());
+                                            log.warn("{} failed with TN Maps, falling back to Google", operationName);
                                             return googleMapCall.get();
                                         }
-                                    }).thenCompose(f -> f);
+                                    })
+                                    .thenCompose(googleFuture -> googleFuture);
                         }
-                    }).thenCompose(f -> f)
+                    })
+                    .thenCompose(fallbackFuture -> fallbackFuture)
                     .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
             log.info("{} succeeded", operationName);
             return result;
 
