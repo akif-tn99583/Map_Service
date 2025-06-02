@@ -1,12 +1,12 @@
 #!/bin/bash
 
-mvn clean compile package
+./gradlew clean compileJava
 # Define constants
 CONTAINER_NAME="maps-service"
 IMAGE_NAME="maps-service-container"
 JAR_VERSION="0.0.1"
-HOST_PORT=8081
-CONTAINER_PORT=8081
+HOST_PORT=8086
+CONTAINER_PORT=8086
 
 # Stop and remove the currently running container if it exists
 if sudo docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}$"; then

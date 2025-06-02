@@ -2,4 +2,6 @@ spring:
   application:
     name: Map_Service
   profiles:
-    active: local
+    active: dev
+server:
+  port: 8086

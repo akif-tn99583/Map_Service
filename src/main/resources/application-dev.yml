@@ -1,0 +1,26 @@
+tn-maps:
+  api-key: ${TN_MAPS_API_KEY:YxyS2xk0ZFXXxp-s_HhQcX4Q9aKiVN0I1pZvd7MASHtftJP6RpV2e12JSHVwTkzzCMFmOVujybq6Io7jVEzu6Q}
+  package-name: ${TN_MAPS_PACKAGE_NAME:com.ridesharing.app}
+
+google:
+  maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
+
+spring:
+  cassandra:
+    port: ${CASSANDRA_PORT:9042}
+    keyspace-name: ${CASSANDRA_KEYSPACE_NAME:geo_keyspace}
+    contact-points: ${CASSANDRA_CONTACT_POINT:localhost}
+    schema-action: create_if_not_exists
+    local-datacenter: ${CASSANDRA_LOCAL_DATACENTER:datacenter1}
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      connect-timeout: 2s
+      password: ${SPRING_REDIS_PASSWORD:}
+      database: ${SPRING_REDIS_DATABASE:0}
