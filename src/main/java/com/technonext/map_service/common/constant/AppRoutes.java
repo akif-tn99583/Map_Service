@@ -2,7 +2,7 @@ package com.technonext.map_service.common.constant;
 
 public class AppRoutes {
 
-    private static final String API_BASE = "/mapsapi/api/v1";
+    private static final String API_BASE = "/api/v1";
 
     public static class MapsController {
         public static final String ROOT_URL = API_BASE + "/maps";
