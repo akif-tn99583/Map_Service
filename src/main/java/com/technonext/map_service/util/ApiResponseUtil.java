@@ -1,8 +1,8 @@
 package com.technonext.map_service.util;
 
 import com.technonext.map_service.common.enums.response.InternalResponseStatus;
-import com.technonext.map_service.model.dto.response.ApiResponse;
-import com.technonext.map_service.model.dto.response.base.MetaData;
+import com.technonext.map_service.model.common.ApiResponse;
+import com.technonext.map_service.model.common.MetaData;
 
 
 import java.time.Instant;

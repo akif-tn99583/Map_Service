@@ -1,0 +1,113 @@
+package com.technonext.map_service.service.impl;
+
+import com.datastax.oss.driver.api.core.uuid.Uuids;
+import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.entity.GeoCoding;
+import com.technonext.map_service.model.enums.PlaceCategory;
+import com.technonext.map_service.redis.service.RedisService;
+import com.technonext.map_service.repository.GeoCodingRepository;
+import com.technonext.map_service.service.H3Service;
+import com.technonext.map_service.service.LocalMapService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class LocalDbMapServiceImpl implements LocalMapService {
+
+    private final GeoCodingRepository geoCodingRepository;
+    private final RedisService redisService;
+    private final H3Service h3Service;
+
+
+    @Override
+    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
+        return CompletableFuture.supplyAsync(() -> {
+            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWith(query, Limit.of(limit))
+                    .stream()
+                    .map(LocationMarker::new)
+                    .toList();
+
+            if (results.isEmpty()) {
+                throw new ServiceException("No data found in local DB", null);
+            }
+
+            return results;
+        });
+    }
+
+    @Override
+    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
+        return CompletableFuture.supplyAsync(() -> {
+            String normalizedLatLon = lat + "_" + lon;
+            GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
+
+            if (geo == null) {
+                throw new ServiceException("No data found in local DB", null);
+            }
+
+            return new LocationMarker(geo);
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarkers) {
+        return CompletableFuture.supplyAsync(() -> {
+            // Step 1: Get all normalized lat/lon keys
+            List<String> normalizedKeys = locationMarkers.stream()
+                    .peek(marker -> {
+                        marker.setLat(Double.parseDouble(String.format("%.6f", marker.getLat())));
+                        marker.setLng(Double.parseDouble(String.format("%.6f", marker.getLng())));
+                    })
+                    .map(marker -> marker.getLat() + "_" + marker.getLng())
+                    .toList();
+
+            // Step 2: Fetch existing entries in one call
+            List<GeoCoding> existing = geoCodingRepository.findAllByNormalizedLatLonIn(normalizedKeys);
+            Set<String> existingKeys = existing.stream()
+                    .map(GeoCoding::getNormalizedLatLon)
+                    .collect(Collectors.toSet());
+
+            // Step 3: Filter only new ones
+            List<GeoCoding> toSave = locationMarkers.stream()
+                    .map(this::geoCodingFromLocationMarker)
+                    .filter(g -> !existingKeys.contains(g.getNormalizedLatLon()))
+                    .toList();
+
+            return geoCodingRepository.saveAll(toSave);
+        });
+    }
+
+    @Override
+    public List<LocationMarker> getSuggestedGeoCodeList(String query, String language, int limit) {
+        return List.of();
+    }
+
+    private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker){
+
+        GeoCoding geoCoding = new GeoCoding();
+
+        geoCoding.setId(Uuids.timeBased() );
+        geoCoding.setPlaceId ( locationMarker.getPlaceId() );
+        geoCoding.setName ( locationMarker.getAddress() );
+        geoCoding.setLatitude(Double.parseDouble(String.format("%.6f", locationMarker.getLat())));
+        geoCoding.setLongitude(Double.parseDouble(String.format("%.6f", locationMarker.getLng())));
+        geoCoding.setNormalizedLatLon( geoCoding.getLatitude() + "_" + geoCoding.getLongitude() );
+        geoCoding.setZoneId ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
+        geoCoding.setCategory( locationMarker.getCategory().stream().map(PlaceCategory::name).toList() );
+        geoCoding.setSource( locationMarker.getSource().name() );
+        geoCoding.setSearchScore(0);
+
+        return geoCoding;
+
+    }
+}

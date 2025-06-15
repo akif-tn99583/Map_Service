@@ -1,6 +1,8 @@
 package com.technonext.map_service.configs.jacksonConfig;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import io.swagger.v3.core.jackson.ModelResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -12,6 +14,13 @@ public class JacksonConfig {
     public ObjectMapper objectMapper() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+        mapper.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);  // Add this line
         return mapper;
+    }
+
+    // This makes SpringDoc use your Jackson ObjectMapper for schema generation
+    @Bean
+    public ModelResolver modelResolver(ObjectMapper objectMapper) {
+        return new ModelResolver(objectMapper);
     }
 }

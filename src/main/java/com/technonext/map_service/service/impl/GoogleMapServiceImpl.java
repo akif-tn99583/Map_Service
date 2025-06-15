@@ -1,15 +1,24 @@
+// Updated GoogleMapServiceImpl - using simple DTO for reverse geocoding only
 package com.technonext.map_service.service.impl;
 
-import com.technonext.map_service.model.googleDtos.GoogleMapDtos;
+import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
+import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
+import com.technonext.map_service.service.LocalMapService;
+import com.technonext.map_service.util.GoogleMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.beans.factory.annotation.Value;
-import java.util.ArrayList;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.publisher.Mono;
+
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 @Service
 @Slf4j
@@ -17,146 +26,150 @@ import java.util.concurrent.CompletableFuture;
 public class GoogleMapServiceImpl implements GoogleMapService {
 
     private final WebClient webClient;
+    private final GoogleMapConverter googleMapConverter;
+    private final LocalMapService localMapService;
 
     @Value("${google.maps.api-key}")
     private String apiKey;
 
     private static final String GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json";
     private static final String PLACE_SEARCH_URL = "https://maps.googleapis.com/maps/api/place/textsearch/json";
-    private static final String DISTANCE_MATRIX_URL = "https://maps.googleapis.com/maps/api/distancematrix/json";
     private static final String DIRECTIONS_URL = "https://maps.googleapis.com/maps/api/directions/json";
 
-
-
     @Override
-    public CompletableFuture<GoogleMapDtos.GeocodingResponse> geocode(String query, String language, int limit) {
-        log.info("Geocoding query: {}, language: {}, limit: {}", query, language, limit);
+    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
+        log.info("Places search (geocode) query: {}, language: {}, limit: {}", query, language, limit);
 
-        return webClient.get()
-                .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
-                        .queryParam("query", query)
-                        .queryParam("language", language)
-                        .queryParam("key", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(GoogleMapDtos.GeocodingResponse.class)
-                .map(response -> {
-                    // Apply limit if needed
-                    if (response.getResults() != null && response.getResults().size() > limit) {
-                        response.setResults(response.getResults().subList(0, limit));
-                    }
-                    log.info("Geocoding response: {}", response);
-                    return response;
-                })
-                .toFuture();
+        return callGoogleMaps(client ->
+                client.get()
+                        .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
+                                .queryParam("query", query)
+                                .queryParam("language", language)
+                                .queryParam("key", apiKey)
+                                .build())
+                        .retrieve()
+                        .bodyToMono(String.class)  // deserialize whole response
+                        .map(response ->
+                                // map array to list of your DTOs
+                                googleMapConverter.parseToLocationMarkers(response, limit)
+                        )
+                        .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
+                        .doOnError(err -> log.error("Places search failed for query: {}", query, err))
+        ).thenApply(locationMarkers -> {
+            // Save to local DB asynchronously without blocking the response
+            localMapService.saveLocationData(locationMarkers)
+                    .exceptionally(throwable -> {
+                        log.warn("Failed to save geocode results to local DB", throwable);
+                        return null; // Don't fail the main flow
+                    });
+
+            return locationMarkers; // Return the original data unchanged
+        });
     }
 
     @Override
-    public CompletableFuture<GoogleMapDtos.GeocodingResponse> reverseGeocode(double lat, double lon, String language) {
+    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
         log.info("Reverse geocoding at coordinates: {},{}, language: {}", lat, lon, language);
-        String latlng = lat + "," + lon;
-        return webClient.get()
-                .uri(GEOCODE_URL, uriBuilder -> uriBuilder
-                        .queryParam("latlng", latlng)
-                        .queryParam("language", language)
-                        .queryParam("key", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(GoogleMapDtos.GeocodingResponse.class)
-                .toFuture();
+
+        return callGoogleMaps(client ->
+                client.get()
+                        .uri(GEOCODE_URL, uriBuilder -> uriBuilder
+                                .queryParam("latlng", lat + "," + lon)
+                                .queryParam("language", language)
+                                .queryParam("key", apiKey)
+                                .build())
+                        .retrieve()
+                        .bodyToMono(SimpleGeocodingResponse.class)
+                        .map(googleMapConverter::fromSimpleGeocodingResponse)
+                        .doOnSuccess(marker -> log.info("Reverse geocoding successful: {}", marker.getAddress()))
+                        .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}", lat, lon, error))
+        ).thenApply(locationMarker -> {
+            // Save to local DB asynchronously without blocking the response
+            localMapService.saveLocationData(List.of(locationMarker))
+                    .exceptionally(throwable -> {
+                        log.warn("Failed to save reverse geocode result to local DB", throwable);
+                        return null; // Don't fail the main flow
+                    });
+
+            return locationMarker; // Return the original data unchanged
+        });
     }
 
     @Override
-    public CompletableFuture<GoogleMapDtos.DistanceResponse> getDistanceMatrix(
+    public CompletableFuture<RouteResponseDto> getDirections(
             double fromLat, double fromLon, double toLat, double toLon, String mode) {
 
-        log.info("Getting distance matrix from {},{} to {},{}, mode: {}",
-                fromLat, fromLon, toLat, toLon, mode);
+        log.info("Getting directions from {},{} to {},{}, mode: {}", fromLat, fromLon, toLat, toLon, mode);
 
-        String origins = fromLat + "," + fromLon;
-        String destinations = toLat + "," + toLon;
-
-        return webClient.get()
-                .uri(DISTANCE_MATRIX_URL, uriBuilder -> uriBuilder
-                        .queryParam("origins", origins)
-                        .queryParam("destinations", destinations)
-                        .queryParam("mode", mode)
-                        .queryParam("key", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(GoogleMapDtos.DistanceResponse.class)
-                .toFuture();
-    }
-
-    @Override
-    public CompletableFuture<GoogleMapDtos.DirectionsResponse> getDistanceMatrixDetails(
-            double fromLat, double fromLon, double toLat, double toLon, String mode) {
-
-        log.info("Getting detailed directions from {},{} to {},{}, mode: {}",
-                fromLat, fromLon, toLat, toLon, mode);
-
-        String origin = fromLat + "," + fromLon;
-        String destination = toLat + "," + toLon;
-
-        return webClient.get()
-                .uri(DIRECTIONS_URL, uriBuilder -> uriBuilder
-                        .queryParam("origin", origin)
-                        .queryParam("destination", destination)
-                        .queryParam("mode", mode)
-                        .queryParam("key", apiKey)
-                        .build())
-                .retrieve()
-                .bodyToMono(GoogleMapDtos.DirectionsResponse.class)
-                .map(response -> {
-                    // Populate derived fields like waypoints
-                    if (response.getRoutes() != null) {
-                        for (GoogleMapDtos.DirectionsResponse.Route route : response.getRoutes()) {
-                            populateWaypoints(route);
-                        }
-                    }
-                    return response;
-                })
-                .toFuture();
+        return callGoogleMaps(client ->
+                client.get()
+                        .uri(DIRECTIONS_URL, uriBuilder -> uriBuilder
+                                .queryParam("origin", fromLat + "," + fromLon)
+                                .queryParam("destination", toLat + "," + toLon)
+                                .queryParam("mode", mode)
+                                .queryParam("key", apiKey)
+                                .build())
+                        .retrieve()
+                        .bodyToMono(String.class)
+                        .map(googleMapConverter::parseToRouteResponseDto)
+                        .doOnSuccess(routes -> log.info("Directions successful: {} route(s)", routes.getRoutes().size()))
+                        .doOnError(error -> log.error("Directions failed for route: ({},{}) to ({},{})",
+                                fromLat, fromLon, toLat, toLon, error))
+        );
     }
 
     /**
-     * Populates waypoints for a route based on the first and last points
+     * Generic method to handle all Google Maps API calls with functional programming
      */
-    private void populateWaypoints(GoogleMapDtos.DirectionsResponse.Route route) {
-        List<GoogleMapDtos.DirectionsResponse.Route.Waypoint> waypoints = new ArrayList<>();
+    private <T> CompletableFuture<T> callGoogleMaps(Function<WebClient, Mono<T>> apiCall) {
+        CompletableFuture<T> future = new CompletableFuture<>();
 
-        if (route.getLegs() != null && !route.getLegs().isEmpty()) {
-            GoogleMapDtos.DirectionsResponse.Route.Leg firstLeg = route.getLegs().get(0);
-            GoogleMapDtos.DirectionsResponse.Route.Leg lastLeg = route.getLegs().get(route.getLegs().size() - 1);
+        try {
+            apiCall.apply(webClient)
+                    .doOnSubscribe(subscription -> log.debug("Initiating Google Maps API request"))
+                    .doOnSuccess(result -> {
+                        log.debug("Google Maps API request completed successfully");
+                        future.complete(result);
+                    })
+                    .doOnError(error -> {
+                        log.debug("Google Maps API request failed");
+                        ServiceException serviceException = mapToServiceException(error);
+                        future.completeExceptionally(serviceException);
+                    })
+                    .onErrorMap(this::mapToServiceException)
+                    .subscribe(
+                            result -> {
+                            }, // Success handled in doOnSuccess
+                            error -> {
+                            }   // Error handled in doOnError
+                    );
 
-            // Add start waypoint
-            if (firstLeg.getSteps() != null && !firstLeg.getSteps().isEmpty()) {
-                GoogleMapDtos.DirectionsResponse.Route.Step firstStep = firstLeg.getSteps().get(0);
-
-                if (firstStep.getStartLocation() != null) {
-                    waypoints.add(GoogleMapDtos.DirectionsResponse.Route.Waypoint.builder()
-                            .name(firstLeg.getStartAddress())
-                            .latitude(firstStep.getStartLocation().getLatitude())
-                            .longitude(firstStep.getStartLocation().getLongitude())
-                            .build());
-                }
-            }
-
-            // Add end waypoint
-            if (lastLeg.getSteps() != null && !lastLeg.getSteps().isEmpty()) {
-                GoogleMapDtos.DirectionsResponse.Route.Step lastStep =
-                        lastLeg.getSteps().get(lastLeg.getSteps().size() - 1);
-
-                if (lastStep.getEndLocation() != null) {
-                    waypoints.add(GoogleMapDtos.DirectionsResponse.Route.Waypoint.builder()
-                            .name(lastLeg.getEndAddress())
-                            .latitude(lastStep.getEndLocation().getLatitude())
-                            .longitude(lastStep.getEndLocation().getLongitude())
-                            .build());
-                }
-            }
+        } catch (Exception e) {
+            log.error("Failed to initiate Google Maps API call", e);
+            future.completeExceptionally(new ServiceException("Google Maps API call failed", e));
         }
 
-        route.setWaypoints(waypoints);
+        return future;
+    }
+
+    /**
+     * Map exceptions to ServiceException
+     */
+    private ServiceException mapToServiceException(Throwable error) {
+        if (error instanceof WebClientResponseException webError) {
+            return switch (webError.getStatusCode().value()) {
+                case 400 -> new ServiceException("Invalid request parameters");
+                case 401, 403 -> new ServiceException("Authentication failed - check API key");
+                case 429 -> new ServiceException("Rate limit exceeded");
+                case 500, 502, 503 -> new ServiceException("Google Maps service temporarily unavailable");
+                default -> new ServiceException("Google Maps API error (HTTP " + webError.getStatusCode() + ")");
+            };
+        }
+
+        if (error instanceof ServiceException serviceError) {
+            return serviceError;
+        }
+
+        return new ServiceException("Unexpected Google Maps error: " + error.getMessage(), error);
     }
 }

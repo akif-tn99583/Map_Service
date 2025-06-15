@@ -1,118 +1,101 @@
 package com.technonext.map_service.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.technonext.map_service.model.dto.response.ApiResponse;
+import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.LocationMarker;
+import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
+import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.service.TNMapService;
-import com.technonext.map_service.util.AddressProcessor;
-import com.technonext.map_service.util.ApiResponseUtil;
-import com.technonext.map_service.util.GoogleMapConverter;
-import com.technonext.map_service.util.TNMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class MapServiceImpl implements MapService {
 
-    private final TNMapService tnMapService;
     private final GoogleMapService googleMapService;
+    private final TNMapService tnMapService;
+    private final LocalMapService localMapService;
 
-    private final TNMapConverter tnMapConverter;
-    private final GoogleMapConverter googleMapConverter;
+    private static final int TIMEOUT_SECONDS = 30;
 
     @Override
-    public CompletableFuture<ApiResponse<?>> getReverseGeocode(double lat, double lon, String language) {
-        return tryChain(
-                () -> tnMapService.reverseGeocode(lat, lon, language)
-                        .thenApply(tnMapConverter::fromReverseGeocode),
+    public LocationMarker getReverseGeocode(double lat, double lon, String language) {
+        return executeWithTripleFallback(
+                "Reverse geocode",
+                () -> localMapService.reverseGeocode(lat, lon, language),
+                () -> tnMapService.reverseGeocode(lat, lon, language),
                 () -> googleMapService.reverseGeocode(lat, lon, language)
-                        .thenApply(googleMapConverter::fromReverseGeocode),
-                "reverse geocode", lat, lon);
+        );
     }
 
     @Override
-    public CompletableFuture<ApiResponse<?>> getGeocode(String query, String language, int limit) {
-        return tryChain(
-                () -> tnMapService.geocode(query, language, limit)
-                        .thenApply(tnMapConverter::fromGeocode),
+    public List<LocationMarker> getGeocode(String query, String language, int limit) {
+        return executeWithTripleFallback(
+                "Geocode",
+                () -> localMapService.geocode(query, language, limit),
+                () -> tnMapService.geocode(query, language, limit),
                 () -> googleMapService.geocode(query, language, limit)
-                        .thenApply(googleMapConverter::fromGeocode),
-                "geocode", query);
+        );
     }
 
     @Override
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        // TODO: First try local database when implemented
-
-        return tryChain(
-                () -> tnMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
-                () -> googleMapService.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode),
-                "distance matrix", fromLat, fromLon, toLat, toLon);
-    }
-
-    @Override
-    public CompletableFuture<ApiResponse<?>> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        // TODO: First try local database when implemented
-
-        return tryChain(
+    public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+        return executeWithTripleFallback(
+                "Distance matrix details",
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
-                () -> googleMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
-                "distance matrix details", fromLat, fromLon, toLat, toLon);
+                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
+        );
     }
 
-    /**
-     * Helper method to attempt TN Map Service, fallback to Google Map Service.
-     * Logs success and failure and wraps responses using ApiResponseUtil.
-     *
-     * @param tnMapCall supplier for TN Map service call
-     * @param googleMapCall supplier for Google Maps service call
-     * @param operationName descriptive name of the operation for logging
-     * @param params optional parameters for logging context
-     * @return CompletableFuture with ApiResponse result
-     */
-    private CompletableFuture<ApiResponse<?>> tryChain(
-            java.util.function.Supplier<CompletableFuture<?>> tnMapCall,
-            java.util.function.Supplier<CompletableFuture<?>> googleMapCall,
-            String operationName,
-            Object... params) {
+    // New triple fallback method
+    private <T> T executeWithTripleFallback(String operationName,
+                                            Supplier<CompletableFuture<T>> localCall,
+                                            Supplier<CompletableFuture<T>> tnMapCall,
+                                            Supplier<CompletableFuture<T>> googleMapCall) {
+        try {
+            log.info("Starting operation: {}", operationName);
 
-        CompletableFuture<?> tnFuture = tnMapCall.get();
+            CompletableFuture<T> future = localCall.get()
+                    .handle((result, ex) -> {
+                        if (ex == null) {
+                            log.info("{} succeeded with local DB", operationName);
+                            return CompletableFuture.completedFuture(result);
+                        } else {
+                            log.info("{} failed with local DB, trying TN Maps", operationName);
+                            return tnMapCall.get()
+                                    .handle((tnResult, tnEx) -> {
+                                        if (tnEx == null) {
+                                            log.info("{} succeeded with TN Maps", operationName);
+                                            return CompletableFuture.completedFuture(tnResult);
+                                        } else {
+                                            log.warn("{} failed with TN Maps, falling back to Google", operationName);
+                                            return googleMapCall.get();
+                                        }
+                                    })
+                                    .thenCompose(googleFuture -> googleFuture);
+                        }
+                    })
+                    .thenCompose(fallbackFuture -> fallbackFuture)
+                    .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-        return tnFuture.handle((response, throwable) -> {
-            if (throwable == null && response != null) {
-                log.info("Successfully retrieved {} data from TN Map SDK for params={}  with response {}", operationName, params, response);
-                return ApiResponseUtil.success("Data retrieved from TN Maps", response);
-            } else {
-                if (throwable != null) {
-                    log.warn("TN Map SDK failed for {} with params={} : {}", operationName, params, throwable.getMessage());
-                } else {
-                    log.warn("TN Map SDK returned null for {} with params={}", operationName, params);
-                }
-                return null;
-            }
-        }).thenCompose(tnResponse -> {
-            if (tnResponse != null) {
-                return CompletableFuture.completedFuture((ApiResponse<?>) tnResponse);
-            }
+            T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            log.info("{} succeeded", operationName);
+            return result;
 
-            return googleMapCall.get().handle((response, throwable) -> {
-                if (throwable != null || response == null) {
-                    log.error("Google Maps failed for {} with params={} : {}", operationName, params,
-                            throwable != null ? throwable.getMessage() : "null response");
-                    return ApiResponseUtil.failure(operationName + " information unavailable", null);
-                }
-                log.info("Successfully retrieved {} data from Google Maps for params={}", operationName, params);
-                return ApiResponseUtil.success("Data retrieved from Google Maps", response);
-            });
-        }).exceptionally(ex -> {
-            log.error("Unexpected error in {} service for params={}", operationName, params, ex);
-            return ApiResponseUtil.failure("An error occurred while processing your request", null);
-        });
+        } catch (Exception e) {
+            log.error("{} failed: {}", operationName, e.getMessage(), e);
+            throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+        }
     }
+
 }

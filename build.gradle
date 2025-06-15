@@ -23,17 +23,16 @@ repositories {
     mavenCentral()
 
     maven {
-        url 'https://maven.google.com'
+        url='https://maven.google.com'
     }
     // Also add the general Google repository which contains some Firebase dependencies
     maven {
-        url 'https://dl.google.com/dl/android/maven2/'
+        url='https://dl.google.com/dl/android/maven2/'
     }
 
 }
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 //    implementation 'io.swagger.core.v3:swagger-models:2.2.21'
@@ -41,8 +40,6 @@ dependencies {
 //    implementation 'com.google.firebase:firebase-admin:10.0.0'
     implementation 'io.micrometer:micrometer-registry-prometheus'
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
-
-    runtimeOnly 'org.postgresql:postgresql'
 
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
 
@@ -55,7 +52,15 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
 
-    implementation group: 'com.google.maps', name: 'google-maps-services', version: '2.2.0'
+    implementation 'com.google.maps:google-maps-services:2.2.0'
+
+    // Redis
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    //cassandra
+    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
+
+    implementation 'com.uber:h3:4.1.1'
 
 }
 

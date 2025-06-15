@@ -2,9 +2,10 @@ package com.technonext.map_service.common.constant;
 
 public class AppRoutes {
 
+    private static final String API_BASE = "/api/v1";
 
     public static class MapsController {
-        public static final String ROOT_URL = "/mapservice/api/v1";
+        public static final String ROOT_URL = API_BASE + "/maps";
         public static final String PLACES_SEARCH = "/places/search";
         public static final String DIRECTIONS = "/directions";
         public static final String GEOCODE = "/reverse";
@@ -16,5 +17,10 @@ public class AppRoutes {
         public static final String ROUTE_OPTIMIZATION = "/route-optimization";
         public static final String GEO_FENCE = "/geo-fence";
         public static final String ROUTE_PROFILE = "/route-profile";
+    }
+
+    public static class AnalyticsController {
+        public static final String ROOT_URL = API_BASE + "/analytics";
+        public static final String TRIP_EVENT = "/trip-event";
     }
 }
