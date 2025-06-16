@@ -1,0 +1,51 @@
+default:
+  image: docker:stable-git
+
+stages:
+  - build_dev
+  - push_dev
+
+variables:
+  REGISTRY: "192.168.169.66/rideshare"
+  IMAGE_NAME: "$REGISTRY/map-wrapper-api"
+  #TAG: ${CI_PIPELINE_IID}
+  TAG: ${CI_COMMIT_SHORT_SHA}
+  #TAG: $PROJECT_A_COMMIT_SHA
+  DOCKER_DRIVER: overlay2
+  TZ: "Asia/Dhaka"
+
+before_script:
+  - echo "Setting up environment..."
+  - export TZ=$TZ  # Apply the time zone
+  - date  # Check if the timezone is applied
+  - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY"
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+
+build_image_dev:
+  stage: build_dev
+  script:
+    - echo "Building the Docker image..."
+    - ls -larth
+    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME:$TAG .
+    - docker inspect $IMAGE_NAME:$TAG | grep -i created
+    - docker images | grep -i $TAG
+  tags:
+    - rideshare
+  
+  only:
+    - dev
+
+push_image_dev:
+  stage: push_dev
+  needs:
+    - build_image_dev
+  script:
+    - echo "Pushing the Docker image..."
+    - docker push $IMAGE_NAME:$TAG
+    - docker inspect $IMAGE_NAME:$TAG | grep -i created
+    - docker rmi $IMAGE_NAME:$TAG
+  tags:
+    - rideshare
+  
+  only:
+    - dev
