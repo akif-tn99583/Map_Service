@@ -7,20 +7,16 @@ google:
     api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
 
 spring:
-  cassandra:
-    port: ${CASSANDRA_PORT:9042}
-    keyspace-name: ${CASSANDRA_KEYSPACE_NAME:geo_keyspace}
-    contact-points: ${CASSANDRA_CONTACT_POINT:localhost}
-    schema-action: create_if_not_exists
-    local-datacenter: ${CASSANDRA_LOCAL_DATACENTER:datacenter1}
   jpa:
     hibernate:
       ddl-auto: update
-
+  datasource:
+    username: ${POSTGRES_DB_USERNAME:postgres}
+    password: ${POSTGRES_DB_PASSWORD:123456}
+    url: ${POSTGRES_DB_URL:jdbc:postgresql://localhost:5432/postgres}
   data:
     redis:
       host: ${SPRING_REDIS_HOST:localhost}
       port: ${SPRING_REDIS_PORT:6379}
       connect-timeout: 2s
       password: ${SPRING_REDIS_PASSWORD:}
-      database: ${SPRING_REDIS_DATABASE:0}
