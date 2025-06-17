@@ -1,6 +1,5 @@
 package com.technonext.map_service.service.impl;
 
-import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
@@ -32,7 +31,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
         return CompletableFuture.supplyAsync(() -> {
-            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWith(query, Limit.of(limit))
+            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWithIgnoringCase(query, Limit.of(limit))
                     .stream()
                     .map(LocationMarker::new)
                     .toList();
@@ -96,16 +95,17 @@ public class LocalDbMapServiceImpl implements LocalMapService {
 
         GeoCoding geoCoding = new GeoCoding();
 
-        geoCoding.setId(Uuids.timeBased() );
         geoCoding.setPlaceId ( locationMarker.getPlaceId() );
         geoCoding.setName ( locationMarker.getAddress() );
         geoCoding.setLatitude(Double.parseDouble(String.format("%.6f", locationMarker.getLat())));
         geoCoding.setLongitude(Double.parseDouble(String.format("%.6f", locationMarker.getLng())));
         geoCoding.setNormalizedLatLon( geoCoding.getLatitude() + "_" + geoCoding.getLongitude() );
-        geoCoding.setZoneId ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
+        geoCoding.setH3CellIndex ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
         geoCoding.setCategory( locationMarker.getCategory().stream().map(PlaceCategory::name).toList() );
         geoCoding.setSource( locationMarker.getSource().name() );
         geoCoding.setSearchScore(0);
+
+        geoCodingRepository.save(geoCoding);
 
         return geoCoding;
 
