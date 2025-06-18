@@ -1,33 +1,25 @@
-# Multi-stage build
-FROM eclipse-temurin:21-jdk-jammy AS builder
-WORKDIR /build
-
-# Copy build files
-COPY gradlew build.gradle settings.gradle ./
-COPY gradle/ gradle/
-COPY libs/ libs/
-
-# Download dependencies
-RUN ./gradlew dependencies --no-daemon
-
-# Copy source and build
-COPY src/ src/
-RUN ./gradlew build --no-daemon -x test
-
-# Runtime stage
-FROM eclipse-temurin:21-jre-jammy
+# ---- Build Stage ----
+FROM gradle:8.4-jdk21 AS builder
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y \
-    curl \
-    libstdc++6 \
-    && rm -rf /var/lib/apt/lists/*
+# Copy source code and build files
+COPY --chown=gradle:gradle . .
 
-COPY --from=builder /build/build/libs/*.jar app.jar
+# Build the application (skip tests for faster build)
+RUN gradle clean build -x test --no-daemon
 
-ARG TIMEZONE=UTC
-ENV TZ=$TIMEZONE
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+# ---- Runtime Stage ----
+FROM eclipse-temurin:21-jre AS runtime
+WORKDIR /app
 
-EXPOSE 8080
+# Install required native libraries
+RUN apt-get update && apt-get install -y libstdc++6 && rm -rf /var/lib/apt/lists/*
+
+# Copy built JAR from builder
+COPY --from=builder /app/build/libs/*.jar ./
+
+# Expose port
+EXPOSE 8086
+
+# Run the application
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
