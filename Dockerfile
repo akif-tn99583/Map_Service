@@ -22,4 +22,4 @@ COPY --from=builder /app/build/libs/*.jar ./
 EXPOSE 8086
 
 # Run the application
-ENTRYPOINT ["java", "-jar", "/app/maps_service.0.0.1.jar"]
+ENTRYPOINT ["java", "-jar", "/app/maps_service-0.0.1.jar"]
