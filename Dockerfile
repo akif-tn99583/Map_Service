@@ -19,7 +19,7 @@ COPY src ./src
 RUN ./gradlew clean build -x test --no-daemon
 
 # Base image for the runtime stage (JRE with Alpine)
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-jammy
 
 # Install some required packages
 RUN apk update && apk add --no-cache busybox-extras curl
