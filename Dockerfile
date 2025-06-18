@@ -18,15 +18,13 @@ RUN ./gradlew build --no-daemon -x test
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
 
-# Install utilities using apt (not apk)
 RUN apt-get update && apt-get install -y \
     curl \
+    libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy application
 COPY --from=builder /build/build/libs/*.jar app.jar
 
-# Set timezone
 ARG TIMEZONE=UTC
 ENV TZ=$TIMEZONE
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
