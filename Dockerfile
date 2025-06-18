@@ -1,8 +1,28 @@
+# Base image for the build stage
+FROM eclipse-temurin:21-jdk-jammy AS builder
+
+# Set the working directory
+WORKDIR /build
+
+# Copy only necessary files for the build process
+COPY gradlew build.gradle settings.gradle ./
+COPY gradle/ gradle/
+COPY libs/ libs/
+
+# Pre-download dependencies to improve build performance
+RUN ./gradlew dependencies --no-daemon
+
+# Copy the source code into the build container
+COPY src ./src
+
+# Build the Spring Boot application JAR
+RUN ./gradlew clean build -x test --no-daemon
+
 # Base image for the runtime stage (JRE with Alpine)
 FROM eclipse-temurin:21-jre-alpine
 
-# Install required native libraries
-RUN apk update && apk add --no-cache libstdc++ busybox-extras curl
+# Install some required packages
+RUN apk update && apk add --no-cache busybox-extras curl
 
 # Create a non-root user for better security
 RUN addgroup dravoogroup && adduser --ingroup dravoogroup --disabled-password dravooapp
