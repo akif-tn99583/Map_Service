@@ -270,8 +270,14 @@ public class GoogleMapConverter {
             String address = "Unknown location";
             if (result.has("formatted_address")) {
                 address = result.get("formatted_address").asText();
-            } else if (result.has("name")) {
-                address = result.get("name").asText();
+            }
+            String name = "Unknown location";
+            if (result.has("name")) {
+                name = result.get("name").asText();
+            }
+            String placeId = "Unknown location";
+            if (result.has("place_id")) {
+                placeId = result.get("place_id").asText();
             }
 
             List<PlaceCategory> categories = extractCategoriesFromJson(result);
@@ -279,6 +285,8 @@ public class GoogleMapConverter {
             return LocationMarker.builder()
                     .lat(lat)
                     .lng(lng)
+                    .placeId(placeId)
+                    .name(name)
                     .address(address)
                     .category(categories)
                     .source(PlaceSource.SEARCH)
