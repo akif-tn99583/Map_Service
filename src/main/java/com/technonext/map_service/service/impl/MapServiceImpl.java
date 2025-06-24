@@ -32,7 +32,7 @@ public class MapServiceImpl implements MapService {
         return executeWithTripleFallback(
                 "Reverse geocode",
                 () -> localMapService.reverseGeocode(lat, lon, language),
-                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
+                () -> tnMapService.reverseGeocode(lat, lon, language),
                 () -> googleMapService.reverseGeocode(lat, lon, language)
         );
     }
