@@ -18,6 +18,7 @@ public class LocationMarker {
     private String placeId;
     private double lat;
     private double lng;
+    private String name;
     private String address;
     private List<PlaceCategory> category;
     private PlaceSource source;
