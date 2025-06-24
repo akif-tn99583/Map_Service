@@ -45,6 +45,11 @@ public class GoogleMapConverter {
                 if (result.formatted_address != null && !result.formatted_address.isEmpty()) {
                     addressCandidates.add(result.formatted_address);
                 }
+                result.address_components.forEach(component -> {
+                    if (component.longName != null && !component.longName.isEmpty()) {
+                        addressCandidates.add(component.longName);
+                    }
+                });
 
                 if (result.types != null) {
                     allTypes.addAll(result.types);

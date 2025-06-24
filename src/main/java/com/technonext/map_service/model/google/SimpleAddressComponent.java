@@ -10,11 +10,11 @@ import java.util.List;
 @NoArgsConstructor
 public class SimpleAddressComponent {
     @JsonProperty("long_name")
-    private String longName;
+    public String longName;
 
     @JsonProperty("short_name")
-    private String shortName;
+    public String shortName;
 
     @JsonProperty("types")
-    private List<String> rawTypes;
+    public List<String> rawTypes;
 }
