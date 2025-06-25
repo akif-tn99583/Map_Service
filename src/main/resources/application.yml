@@ -23,4 +23,6 @@ management:
     metrics:
       export:
         enabled: true
-
+springdoc:
+  api-docs:
+    path: /mapwrapperapi/v3/api-docs

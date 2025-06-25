@@ -28,7 +28,7 @@ public class OpenApiConfig {
                                 .name("TechnoNext License")
                                 .url("https://technonext.com/license")))
                 .servers(List.of(
-                        new Server().url("/mapwrapperapi/").description("Default Server URL")
+                        new Server().url("/").description("Default Server URL")
                 ));
     }
 }
