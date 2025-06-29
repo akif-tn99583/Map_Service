@@ -18,7 +18,7 @@ public class WaypointWithOrder {
 
     @NotNull(message = "Waypoint location is required")
     @Valid
-    private LatLng location;
+    private LatLng stoppage;
 
     @NotNull(message = "Order is required")
     @Min(value = 0, message = "Order must be non-negative")

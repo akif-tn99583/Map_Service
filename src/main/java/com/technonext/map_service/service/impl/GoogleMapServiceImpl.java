@@ -114,7 +114,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
                 orderedWaypoints = request.getWaypoints().stream()
                         .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
-                        .map(WaypointWithOrder::getLocation)
+                        .map(WaypointWithOrder::getStoppage)
                         .collect(Collectors.toList());
             }
 
@@ -125,7 +125,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             urlBuilder.append("&key=").append(apiKey);
 
             if (!orderedWaypoints.isEmpty()) {
-                String waypointString = buildWaypointString(orderedWaypoints, false);
+                String waypointString = buildWaypointString(orderedWaypoints);
                 urlBuilder.append("&waypoints=").append(waypointString);
             }
 
@@ -141,11 +141,9 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         });
     }
 
-    private String buildWaypointString(List<LatLng> waypoints, boolean optimizeOrder) {
+    private String buildWaypointString(List<LatLng> waypoints) {
         StringBuilder waypointBuilder = new StringBuilder();
-        if (optimizeOrder) {
-            waypointBuilder.append("optimize:true|");
-        }
+
         String waypointCoordinates = waypoints.stream()
                 .map(waypoint -> waypoint.getLatitude() + "," + waypoint.getLongitude())
                 .collect(Collectors.joining("|"));
