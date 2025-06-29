@@ -23,11 +23,3 @@ management:
     metrics:
       export:
         enabled: true
-
-springdoc:
-  api-docs:
-    path: /mapwrapperapi/v3/api-docs
-  swagger-ui:
-    path: /mapwrapperapi/swagger-ui.html
-    config-url: /mapwrapperapi/v3/api-docs/swagger-config
-
