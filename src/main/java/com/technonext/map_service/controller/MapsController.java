@@ -71,7 +71,7 @@ public class MapsController {
         );
     }
 
-    @PostMapping(AppRoutes.MapsController.DIRECTIONS)
+    @PostMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
     public ResponseEntity<ApiResponse<RouteResponseDto>> getDirections(
             @Valid @RequestBody DirectionsRequest request) {
 
