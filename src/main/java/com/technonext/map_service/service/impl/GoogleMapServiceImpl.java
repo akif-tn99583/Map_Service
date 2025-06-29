@@ -111,7 +111,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             urlBuilder.append("&key=").append(apiKey);
 
             if (waypoints != null && !waypoints.isEmpty()) {
-                String waypointString = buildWaypointString(waypoints, true);
+                String waypointString = buildWaypointString(waypoints, false);
                 urlBuilder.append("&waypoints=").append(waypointString);
             }
 
