@@ -2,6 +2,8 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
@@ -17,6 +19,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -98,20 +102,30 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     }
 
     @Override
-    public CompletableFuture<RouteResponseDto> getDirections(
-            double fromLat, double fromLon, double toLat, double toLon, String mode, List<LatLng> waypoints) {
+    public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
+        log.info("Google Maps: Processing directions request from ({}, {}) to ({}, {}), mode: {}, waypoints: {}",
+                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
+                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
+                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
 
-        log.info("Getting directions from {},{} to {},{}, mode: {}", fromLat, fromLon, toLat, toLon, mode);
 
         return callGoogleMaps(client -> {
+            List<LatLng> orderedWaypoints = Collections.emptyList();
+            if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
+                orderedWaypoints = request.getWaypoints().stream()
+                        .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
+                        .map(WaypointWithOrder::getLocation)
+                        .collect(Collectors.toList());
+            }
+
             StringBuilder urlBuilder = new StringBuilder(DIRECTIONS_URL);
-            urlBuilder.append("?origin=").append(fromLat).append(",").append(fromLon);
-            urlBuilder.append("&destination=").append(toLat).append(",").append(toLon);
-            urlBuilder.append("&mode=").append(mode);
+            urlBuilder.append("?origin=").append(request.getOrigin().getLatitude()).append(",").append(request.getOrigin().getLongitude());
+            urlBuilder.append("&destination=").append(request.getDestination().getLatitude()).append(",").append(request.getDestination().getLongitude());
+            urlBuilder.append("&mode=").append(request.getMode().name());
             urlBuilder.append("&key=").append(apiKey);
 
-            if (waypoints != null && !waypoints.isEmpty()) {
-                String waypointString = buildWaypointString(waypoints, false);
+            if (!orderedWaypoints.isEmpty()) {
+                String waypointString = buildWaypointString(orderedWaypoints, false);
                 urlBuilder.append("&waypoints=").append(waypointString);
             }
 
@@ -119,7 +133,11 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                     .uri(urlBuilder.toString())
                     .retrieve()
                     .bodyToMono(String.class)
-                    .map(googleMapConverter::parseToRouteResponseDto);
+                    .map(googleMapConverter::parseToRouteResponseDto)
+                    .doOnSuccess(routes -> log.info("Google directions successful: {} route(s)", routes.getRoutes().size()))
+                    .doOnError(error -> log.error("Google directions failed for route: ({},{}) to ({},{})",
+                            request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
+                            request.getDestination().getLatitude(), request.getDestination().getLongitude(), error));
         });
     }
 

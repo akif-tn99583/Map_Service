@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.LocalMapService;
@@ -8,7 +9,6 @@ import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.TNMapConverter;
 import com.technonext.network.TNMapSDK;
 import com.technonext.network.data.ApiError;
-import com.technonext.network.data.model.distance.DistanceMatrixResponse;
 import com.technonext.network.data.model.geocode.GeocodeResponse;
 import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import lombok.RequiredArgsConstructor;
@@ -60,34 +60,48 @@ public class TNMapServiceImpl implements TNMapService {
                 });
     }
 
-    @Override
-    public CompletableFuture<DistanceMatrixResponse> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        return callSdk(callback -> sdk.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode, callback));
-    }
 
-//    //Todo: Uncomment when distance matrix details are enabled in TNMap SDK
-//    @Override
-//    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-//        CompletableFuture<DistanceMatrixDetailsResponse> future = callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
-//        return future.thenApply(distanceMatrixDetailsResponse -> tnMapConverter.fromDistanceMatrixDetails(distanceMatrixDetailsResponse,
-//                LatLng.builder()
-//                        .latitude(fromLat)
-//                        .longitude(fromLon)
-//                        .name("")
-//                        .build(),
-//                LatLng.builder()
-//                        .latitude(toLat)
-//                        .longitude(toLon)
-//                        .build()));
-//    }
 
     @Override
-    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+    public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
         // Always force fallback to Google Maps for distance matrix details
         CompletableFuture<RouteResponseDto> future = new CompletableFuture<>();
         future.completeExceptionally(new ServiceException("TNMap distance matrix details disabled - using Google fallback"));
         return future;
     }
+
+    //Todo: Uncomment this method if TN Maps supports directions in the future
+//    @Override
+//    public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
+//        log.info("TN Maps: Processing directions request from ({}, {}) to ({}, {}), mode: {}",
+//                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
+//                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
+//                request.getMode());
+//
+//        // TN Maps doesn't support waypoints, so we log a warning if they exist
+//        if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
+//            log.warn("TN Maps does not support waypoints, ignoring {} waypoints", request.getWaypoints().size());
+//        }
+//
+//        // Deconstruct request object for SDK call
+//        double fromLat = request.getOrigin().getLatitude();
+//        double fromLon = request.getOrigin().getLongitude();
+//        double toLat = request.getDestination().getLatitude();
+//        double toLon = request.getDestination().getLongitude();
+//        String mode = request.getMode().name();
+//
+//        CompletableFuture<DistanceMatrixDetailsResponse> future = callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
+//        return future.thenApply(distanceMatrixDetailsResponse -> tnMapConverter.fromDistanceMatrixDetails(distanceMatrixDetailsResponse,
+//                LatLng.builder()
+//                        .latitude(fromLat)
+//                        .longitude(fromLon)
+//                        .build(),
+//                LatLng.builder()
+//                        .latitude(toLat)
+//                        .longitude(toLon)
+//                        .build()));
+//
+//    }
 
     private <T> CompletableFuture<T> callSdk(Consumer<TNMapSDK.ResponseCallback<T>> sdkMethod) {
         CompletableFuture<T> future = new CompletableFuture<>();
