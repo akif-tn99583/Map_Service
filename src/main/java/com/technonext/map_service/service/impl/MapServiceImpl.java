@@ -1,6 +1,8 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
@@ -12,10 +14,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +61,43 @@ public class MapServiceImpl implements MapService {
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
                 () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode, waypoints)
         );
+    }
+
+    @Override
+    public RouteResponseDto getDirections(DirectionsRequest request) {
+        log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
+                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
+                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
+                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
+
+        // Extract ordered waypoints from request
+        List<LatLng> orderedWaypoints = extractOrderedWaypoints(request.getWaypoints());
+
+        // Extract coordinates from request
+        double fromLat = request.getOrigin().getLatitude();
+        double fromLon = request.getOrigin().getLongitude();
+        double toLat = request.getDestination().getLatitude();
+        double toLon = request.getDestination().getLongitude();
+        String mode = request.getMode().name();
+
+        // Execute with triple fallback for directions
+        return executeWithTripleFallback(
+                "Directions",
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
+                () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
+                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode, orderedWaypoints)
+        );
+    }
+
+    private List<LatLng> extractOrderedWaypoints(List<WaypointWithOrder> waypoints) {
+        if (waypoints == null || waypoints.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return waypoints.stream()
+                .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
+                .map(WaypointWithOrder::getLocation)
+                .collect(Collectors.toList());
     }
 
     // New triple fallback method

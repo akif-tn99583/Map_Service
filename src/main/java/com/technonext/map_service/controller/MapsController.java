@@ -4,11 +4,8 @@ import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.common.constant.MessageConstants;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
-import com.technonext.map_service.model.dto.request.WaypointWithOrder;
-import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,10 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping(AppRoutes.MapsController.ROOT_URL)
@@ -81,32 +75,14 @@ public class MapsController {
     public ResponseEntity<ApiResponse<RouteResponseDto>> getDirections(
             @Valid @RequestBody DirectionsRequest request) {
 
-        log.info("Getting directions: from=({}, {}), to=({}, {}), mode={}, waypoints={}",
-                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
-                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
-                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
+        log.info("Getting directions via POST request");
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getDistanceMatrixDetails(
-                                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
-                                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
-                                request.getMode().name(),
-                                extractOrderedWaypoints(request.getWaypoints()))
+                        mapService.getDirections(request) // Use the new method!
                 )
         );
-    }
-
-    private List<LatLng> extractOrderedWaypoints(List<WaypointWithOrder> waypoints) {
-        if (waypoints == null || waypoints.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return waypoints.stream()
-                .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
-                .map(WaypointWithOrder::getLocation)
-                .collect(Collectors.toList());
     }
 
 }
