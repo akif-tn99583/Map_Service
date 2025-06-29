@@ -14,4 +14,7 @@ public class RouteResponseDto {
     private LatLng startLocation;
     private LatLng endLocation;
     private List<RouteDto> routes;
+
+    private List<LatLng> waypoints;      // NEW - extracted waypoint locations
+    private List<Integer> waypointOrder; // NEW - optimization order
 }

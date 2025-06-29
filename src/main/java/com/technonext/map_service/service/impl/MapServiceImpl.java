@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
@@ -48,12 +49,12 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+    public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode, List<LatLng> waypoints) {
         return executeWithTripleFallback(
                 "Distance matrix details",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
-                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
+                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode, waypoints)
         );
     }
 

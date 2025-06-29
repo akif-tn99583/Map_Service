@@ -313,7 +313,6 @@ public class TNMapConverter {
         return LatLng.builder()
                 .latitude(0.0)
                 .longitude(0.0)
-                .name("")
                 .build();
     }
 
@@ -466,7 +465,6 @@ public class TNMapConverter {
         return LatLng.builder()
                 .longitude(coordinates.getFirst())  // longitude is first
                 .latitude(coordinates.getLast())   // latitude is second
-                .name("")  // Default empty name
                 .build();
     }
 

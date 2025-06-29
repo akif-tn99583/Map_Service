@@ -3,6 +3,8 @@ package com.technonext.map_service.controller;
 import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.common.constant.MessageConstants;
 import com.technonext.map_service.model.common.ApiResponse;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.enums.TravelMode;
@@ -11,13 +13,11 @@ import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -42,7 +42,7 @@ public class MapsController {
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getReverseGeocode(lat,lon,language)
+                        mapService.getReverseGeocode(lat, lon, language)
                 )
         );
     }
@@ -73,20 +73,26 @@ public class MapsController {
         );
     }
 
-    @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
-    @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-    public ResponseEntity<ApiResponse<RouteResponseDto>> getDistanceMatrixDetails(
-            @Parameter(description = "From latitude", example = "23.810034") @RequestParam double fromLat,
-            @Parameter(description = "From longitude", example = "90.416445") @RequestParam double fromLon,
-            @Parameter(description = "To latitude", example = "23.802909") @RequestParam double toLat,
-            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-            @Parameter(description = "Travel mode", example = "WALKING") @RequestParam(defaultValue = "WALKING") TravelMode mode) {
+    @Operation(
+            summary = "Get Route Directions",
+            description = "Get detailed routing directions between points with optional waypoints."
+    )
+    @PostMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
+    public ResponseEntity<ApiResponse<RouteResponseDto>> getDirections(
+            @Valid @RequestBody DirectionsRequest request) {
 
-        log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
+        log.info("Getting directions: from=({}, {}), to=({}, {}), mode={}, waypoints={}",
+                request.getFromLat(), request.getFromLon(), request.getToLat(), request.getToLon(),
+                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
+
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode.name())
+                        mapService.getDistanceMatrixDetails(
+                                request.getFromLat(), request.getFromLon(),
+                                request.getToLat(), request.getToLon(),
+                                request.getMode().name(),
+                                request.getWaypoints() != null ? request.getWaypoints() : List.of())
                 )
         );
     }

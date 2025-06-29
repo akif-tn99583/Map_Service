@@ -2,6 +2,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
@@ -19,6 +20,7 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -97,25 +99,40 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(
-            double fromLat, double fromLon, double toLat, double toLon, String mode) {
+            double fromLat, double fromLon, double toLat, double toLon, String mode, List<LatLng> waypoints) {
 
         log.info("Getting directions from {},{} to {},{}, mode: {}", fromLat, fromLon, toLat, toLon, mode);
 
-        return callGoogleMaps(client ->
-                client.get()
-                        .uri(DIRECTIONS_URL, uriBuilder -> uriBuilder
-                                .queryParam("origin", fromLat + "," + fromLon)
-                                .queryParam("destination", toLat + "," + toLon)
-                                .queryParam("mode", mode)
-                                .queryParam("key", apiKey)
-                                .build())
-                        .retrieve()
-                        .bodyToMono(String.class)
-                        .map(googleMapConverter::parseToRouteResponseDto)
-                        .doOnSuccess(routes -> log.info("Directions successful: {} route(s)", routes.getRoutes().size()))
-                        .doOnError(error -> log.error("Directions failed for route: ({},{}) to ({},{})",
-                                fromLat, fromLon, toLat, toLon, error))
-        );
+        return callGoogleMaps(client -> {
+            StringBuilder urlBuilder = new StringBuilder(DIRECTIONS_URL);
+            urlBuilder.append("?origin=").append(fromLat).append(",").append(fromLon);
+            urlBuilder.append("&destination=").append(toLat).append(",").append(toLon);
+            urlBuilder.append("&mode=").append(mode);
+            urlBuilder.append("&key=").append(apiKey);
+
+            if (waypoints != null && !waypoints.isEmpty()) {
+                String waypointString = buildWaypointString(waypoints, true);
+                urlBuilder.append("&waypoints=").append(waypointString);
+            }
+
+            return client.get()
+                    .uri(urlBuilder.toString())
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .map(googleMapConverter::parseToRouteResponseDto);
+        });
+    }
+
+    private String buildWaypointString(List<LatLng> waypoints, boolean optimizeOrder) {
+        StringBuilder waypointBuilder = new StringBuilder();
+        if (optimizeOrder) {
+            waypointBuilder.append("optimize:true|");
+        }
+        String waypointCoordinates = waypoints.stream()
+                .map(waypoint -> waypoint.getLatitude() + "," + waypoint.getLongitude())
+                .collect(Collectors.joining("|"));
+        waypointBuilder.append(waypointCoordinates);
+        return waypointBuilder.toString();
     }
 
     /**

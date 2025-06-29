@@ -204,15 +204,18 @@ public class GoogleMapConverter {
                 return createEmptyRouteResponse();
             }
 
-            // Extract start and end locations from the first route
+            // EXISTING CODE - keep as is
             LatLng startLocation = null;
             LatLng endLocation = null;
 
             JsonNode firstRoute = routes.get(0);
+
+            // NEW - Extract waypoint locations (end of each leg except last)
+            List<LatLng> waypointLocations = new ArrayList<>();
             if (firstRoute.has("legs") && firstRoute.get("legs").isArray()) {
                 JsonNode legs = firstRoute.get("legs");
                 if (!legs.isEmpty()) {
-                    // Start location from first leg
+                    // EXISTING - Start location from first leg
                     JsonNode firstLeg = legs.get(0);
                     if (firstLeg.has("start_location")) {
                         String startAddress = firstLeg.has("start_address") ?
@@ -220,21 +223,37 @@ public class GoogleMapConverter {
                         startLocation = createLatLngFromJson(firstLeg.get("start_location"), startAddress);
                     }
 
-                    // End location from last leg
+                    // EXISTING - End location from last leg
                     JsonNode lastLeg = legs.get(legs.size() - 1);
                     if (lastLeg.has("end_location")) {
                         String endAddress = lastLeg.has("end_address") ?
                                 lastLeg.get("end_address").asText() : "";
                         endLocation = createLatLngFromJson(lastLeg.get("end_location"), endAddress);
                     }
+
+
+                    for (int i = 0; i < legs.size() - 1; i++) {
+                        JsonNode leg = legs.get(i);
+                        if (leg.has("end_location")) {
+                            String waypointAddress = leg.has("end_address") ?
+                                    leg.get("end_address").asText() : "";
+                            LatLng waypoint = createLatLngFromJson(leg.get("end_location"), waypointAddress);
+                            if (waypoint != null) {
+                                waypointLocations.add(waypoint);
+                            }
+                        }
+                    }
                 }
             }
 
-            List<RouteDto> routeDtos = new ArrayList<>();
+            // NEW - Extract waypoint order
+            List<Integer> waypointOrder = extractWaypointOrder(firstRoute);
 
+            // EXISTING CODE - Route parsing stays the same
+            List<RouteDto> routeDtos = new ArrayList<>();
             for (JsonNode route : routes) {
                 try {
-                    RouteDto routeDto = createRouteDtoFromJson(route);
+                    RouteDto routeDto = createRouteDtoFromJson(route); // UNCHANGED
                     if (routeDto != null) {
                         routeDtos.add(routeDto);
                     }
@@ -247,12 +266,25 @@ public class GoogleMapConverter {
                     .startLocation(startLocation != null ? startLocation : createDefaultLatLng())
                     .endLocation(endLocation != null ? endLocation : createDefaultLatLng())
                     .routes(routeDtos)
+                    .waypoints(waypointLocations)      // NEW
+                    .waypointOrder(waypointOrder)      // NEW
                     .build();
 
         } catch (Exception e) {
             log.error("Error parsing directions response: {}", e.getMessage());
             return createEmptyRouteResponse();
         }
+    }
+
+    // NEW HELPER METHOD
+    private List<Integer> extractWaypointOrder(JsonNode route) {
+        List<Integer> order = new ArrayList<>();
+        if (route.has("waypoint_order") && route.get("waypoint_order").isArray()) {
+            for (JsonNode orderNode : route.get("waypoint_order")) {
+                order.add(orderNode.asInt());
+            }
+        }
+        return order;
     }
 
     // Helper methods for JSON parsing
@@ -407,7 +439,6 @@ public class GoogleMapConverter {
         return LatLng.builder()
                 .latitude(locationNode.get("lat").asDouble())
                 .longitude(locationNode.get("lng").asDouble())
-                .name(name != null ? name : "")
                 .build();
     }
 
@@ -429,7 +460,6 @@ public class GoogleMapConverter {
         return LatLng.builder()
                 .latitude(0.0)
                 .longitude(0.0)
-                .name("")
                 .build();
     }
 
