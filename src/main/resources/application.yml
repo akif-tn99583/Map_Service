@@ -26,8 +26,9 @@ management:
 
 springdoc:
   api-docs:
-    path: /mapwrapperapi/v3/api-docs
+    enabled: true
+    path: /v3/api-docs
   swagger-ui:
-    path: /mapwrapperapi/swagger-ui.html
-    config-url: /mapwrapperapi/v3/api-docs/swagger-config
+    path: /swagger-ui.html
+    enabled: true
 
