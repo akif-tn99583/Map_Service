@@ -4,7 +4,7 @@ spring:
   profiles:
     active: dev
 server:
-  port: 8086
+  port: 8087
 management:
   endpoints:
     web:
