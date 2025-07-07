@@ -1,9 +1,14 @@
 package com.technonext.map_service.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
+import com.technonext.map_service.model.enums.PlaceCategory;
+import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.TNMapConverter;
@@ -13,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -25,20 +32,137 @@ public class TNMapServiceImpl implements TNMapService {
     private final TNMapSDK sdk;
     private final LocalMapService localMapService;
     private final TNMapConverter tnMapConverter;
+    private final ObjectMapper objectMapper;
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
-        return callSdk(callback -> sdk.reversegeocode(lat, lon, callback))
-                .thenApply(o -> {
-                    tnMapConverter.fromReverseGeocodeJson(o);
-                });
+        CompletableFuture<LocationMarker> future = new CompletableFuture<>();
+
+        sdk.reversegeocode(lat, lon, new TNMapSDK.ResponseCallback<String>() {
+            @Override
+            public void onSuccess(String jsonResponse) {
+                try {
+                    JsonNode root = objectMapper.readTree(jsonResponse);
+                    JsonNode data = root.path("data");
+                    log.info("Reverse geocode response: {}", data);
+
+                    LocationMarker locationMarker = LocationMarker.builder()
+                            .lat(lat)
+                            .lng(lon)
+                            .name(data.path("display_name").asText(null))
+                            .address(data.path("display_address").asText())
+                            .category(determinePlaceCategoryFromJson(data))
+                            .source(PlaceSource.MAP_PIN)
+                            .placeId(data.path("place_id").asText(null))
+                            .build();
+
+                    future.complete(locationMarker);
+
+                } catch (JsonProcessingException e) {
+                    future.completeExceptionally(new ServiceException("Failed to parse JSON", e));
+                }
+            }
+
+            @Override
+            public void onError(ApiError apiError) {
+                future.completeExceptionally(new ServiceException("TNMap error: " + apiError.getMessage()));
+            }
+        });
+
+        return future;
+    }
+
+    private List<PlaceCategory> determinePlaceCategoryFromJson(JsonNode data) {
+
+        List<PlaceCategory> categories = new ArrayList<>();
+        JsonNode addressTypes = data.path("addresstypes");
+        if (addressTypes.isArray() && !addressTypes.isEmpty()) {
+            for (JsonNode type : addressTypes) {
+                PlaceCategory category = mapStringToPlaceCategory(type.asText());
+                categories.add(category);
+            }
+            return categories;
+        }
+
+        // Default to POI
+        return List.of(PlaceCategory.POI);
+    }
+
+    private PlaceCategory mapStringToPlaceCategory(String categoryString) {
+        if (categoryString == null || categoryString.isEmpty()) {
+            return PlaceCategory.POI;
+        }
+
+        String normalized = categoryString.toLowerCase().trim();
+
+        // Map common category strings to enum values
+        return switch (normalized) {
+            case "home", "residential", "house" -> PlaceCategory.HOME;
+            case "work", "office", "business" -> PlaceCategory.WORK;
+            case "airport", "aerodrome" -> PlaceCategory.AIRPORT;
+            case "station", "bus_station", "train_station", "railway_station" -> PlaceCategory.STATION;
+            case "landmark", "monument", "building" -> PlaceCategory.LANDMARK;
+            case "neighborhood", "neighbourhood", "suburb", "locality" -> PlaceCategory.NEIGHBORHOOD;
+            case "poi", "amenity", "tourism", "leisure", "restaurant", "shop" -> PlaceCategory.POI;
+            default ->
+                // For any unrecognized category, default to POI
+                    PlaceCategory.POI;
+        };
     }
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        return callSdk(callback -> sdk.geocode(query, language, limit, callback))
-                .thenApply(tnMapConverter::fromGeocodeJson);
+        CompletableFuture<List<LocationMarker>> future = new CompletableFuture<>(); // Fixed: Changed to List<LocationMarker>
+
+        sdk.geocode(query, language, limit, new TNMapSDK.ResponseCallback<String>() { // Added missing parameters
+            @Override
+            public void onSuccess(String jsonResponse) {
+                try {
+                    JsonNode root = objectMapper.readTree(jsonResponse);
+                    JsonNode dataArray = root.path("data");
+                    log.info("Geocode response: {}", dataArray);
+                    List<LocationMarker> markers = new ArrayList<>();
+
+                    // Process each result
+                    for (JsonNode result : dataArray) {
+                        try {
+                            // Extract coordinates
+                            double lat = result.path("lat").asDouble();
+                            double lng = result.path("lon").asDouble();
+
+                            // Create marker and add to list
+                            LocationMarker marker = LocationMarker.builder()
+                                    .lat(lat)
+                                    .lng(lng)
+                                    .name(result.path("name").asText(null))
+                                    .address(result.path("display_name").asText(null))
+                                    .category(List.of(mapStringToPlaceCategory(result.path("addresstype").asText(null))))
+                                    .source(PlaceSource.GEOCODING)
+                                    .placeId(result.path("place_id").asText(null))
+                                    .build();
+
+                            markers.add(marker);
+                        } catch (Exception e) {
+                            log.warn("Skipping invalid result in geocode response: {}", e.getMessage());
+                        }
+                    }
+
+                    future.complete(markers); // Added: Complete the future with the markers list
+
+                } catch (JsonProcessingException e) {
+                    future.completeExceptionally(new ServiceException("Failed to parse JSON", e));
+                }
+            }
+
+            @Override
+            public void onError(ApiError apiError) {
+                future.completeExceptionally(new ServiceException("TNMap error: " + apiError.getMessage()));
+            }
+        });
+
+        return future;
     }
+
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
@@ -50,11 +174,6 @@ public class TNMapServiceImpl implements TNMapService {
                         request.getDestination().getLongitude(),
                         request.getMode().name(),
                         callback
-                ))
-                .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson(
-                        jsonResponse,
-                        request.getOrigin(),
-                        request.getDestination()
                 ));
     }
 
