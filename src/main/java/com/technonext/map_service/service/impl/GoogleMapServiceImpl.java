@@ -1,4 +1,3 @@
-// Updated GoogleMapServiceImpl - using simple DTO for reverse geocoding only
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
@@ -7,6 +6,7 @@ import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
+import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.LocalMapService;
@@ -19,12 +19,9 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -39,37 +36,33 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     private String apiKey;
 
     private static final String GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json";
-    private static final String PLACE_SEARCH_URL = "https://maps.googleapis.com/maps/api/place/textsearch/json";
-    private static final String DIRECTIONS_URL = "https://maps.googleapis.com/maps/api/directions/json";
+    private static final String PLACES_TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
+    private static final String ROUTES_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        log.info("Places search (geocode) query: {}, language: {}, limit: {}", query, language, limit);
+        log.info("Places Text Search: Processing query: {}, language: {}, limit: {}", query, language, limit);
 
-        return callGoogleMaps(client ->
-                client.get()
-                        .uri(PLACE_SEARCH_URL, uriBuilder -> uriBuilder
-                                .queryParam("query", query)
-                                .queryParam("language", language)
-                                .queryParam("key", apiKey)
-                                .build())
-                        .retrieve()
-                        .bodyToMono(String.class)  // deserialize whole response
-                        .map(response ->
-                                // map array to list of your DTOs
-                                googleMapConverter.parseToLocationMarkers(response, limit)
-                        )
-                        .doOnSuccess(list -> log.info("Places search successful: {} results", list.size()))
-                        .doOnError(err -> log.error("Places search failed for query: {}", query, err))
-        ).thenApply(locationMarkers -> {
-            // Save to local DB asynchronously without blocking the response
-            localMapService.saveLocationData(locationMarkers)
-                    .exceptionally(throwable -> {
-                        log.warn("Failed to save geocode results to local DB", throwable);
-                        return null; // Don't fail the main flow
-                    });
+        return callGoogleMaps(client -> {
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("textQuery", query);
+            requestBody.put("languageCode", language);
+            requestBody.put("maxResultCount", Math.min(Math.max(limit, 1), 20));
 
-            return locationMarkers; // Return the original data unchanged
+            return client.post()
+                    .uri(PLACES_TEXT_SEARCH_URL)
+                    .header("Content-Type", "application/json")
+                    .header("X-Goog-Api-Key", apiKey)
+                    .header("X-Goog-FieldMask", "places.id,places.displayName,places.formattedAddress,places.location,places.types")
+                    .bodyValue(requestBody)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .map(response -> googleMapConverter.parseNewPlacesApiToLocationMarkers(response, limit))
+                    .doOnSuccess(list -> log.info("Places Text Search successful: {} results", list.size()))
+                    .doOnError(err -> log.error("Places Text Search failed for query: {}", query, err));
+        }).thenApply(locationMarkers -> {
+            saveToLocalDbAsync(locationMarkers);
+            return locationMarkers;
         });
     }
 
@@ -90,93 +83,107 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                         .doOnSuccess(marker -> log.info("Reverse geocoding successful: {}", marker.getAddress()))
                         .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}", lat, lon, error))
         ).thenApply(locationMarker -> {
-            // Save to local DB asynchronously without blocking the response
-            localMapService.saveLocationData(List.of(locationMarker))
-                    .exceptionally(throwable -> {
-                        log.warn("Failed to save reverse geocode result to local DB", throwable);
-                        return null; // Don't fail the main flow
-                    });
-
-            return locationMarker; // Return the original data unchanged
+            saveToLocalDbAsync(List.of(locationMarker));
+            return locationMarker;
         });
     }
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
-        log.info("Google Maps: Processing directions request from ({}, {}) to ({}, {}), mode: {}, waypoints: {}",
+        log.info("Routes API: Processing directions from ({}, {}) to ({}, {}), mode: {}, waypoints: {}",
                 request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                 request.getDestination().getLatitude(), request.getDestination().getLongitude(),
                 request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
 
-
         return callGoogleMaps(client -> {
-            List<LatLng> orderedWaypoints = Collections.emptyList();
-            if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
-                orderedWaypoints = request.getWaypoints().stream()
-                        .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
-                        .map(WaypointWithOrder::getStoppage)
-                        .collect(Collectors.toList());
-            }
+            Map<String, Object> requestBody = buildRoutesRequestBody(request);
 
-            StringBuilder urlBuilder = new StringBuilder(DIRECTIONS_URL);
-            urlBuilder.append("?origin=").append(request.getOrigin().getLatitude()).append(",").append(request.getOrigin().getLongitude());
-            urlBuilder.append("&destination=").append(request.getDestination().getLatitude()).append(",").append(request.getDestination().getLongitude());
-            urlBuilder.append("&mode=").append(request.getMode().name());
-            urlBuilder.append("&key=").append(apiKey);
-
-            if (!orderedWaypoints.isEmpty()) {
-                String waypointString = buildWaypointString(orderedWaypoints);
-                urlBuilder.append("&waypoints=").append(waypointString);
-            }
-
-            return client.get()
-                    .uri(urlBuilder.toString())
+            return client.post()
+                    .uri(ROUTES_API_URL)
+                    .header("Content-Type", "application/json")
+                    .header("X-Goog-Api-Key", apiKey)
+                    .header("X-Goog-FieldMask", "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline," +
+                            "routes.legs.startLocation,routes.legs.endLocation," +
+                            "routes.legs.steps.staticDuration,routes.legs.steps.distanceMeters,routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.startLocation,routes.legs.steps.endLocation")
+                    .bodyValue(requestBody)
                     .retrieve()
                     .bodyToMono(String.class)
-                    .map(googleMapConverter::parseToRouteResponseDto)
-                    .doOnSuccess(routes -> log.info("Google directions successful: {} route(s)", routes.getRoutes().size()))
-                    .doOnError(error -> log.error("Google directions failed for route: ({},{}) to ({},{})",
+                    .map(googleMapConverter::parseRoutesApiToRouteResponseDto)
+                    .doOnSuccess(routes -> log.info("Routes API successful: {} route(s)",
+                            routes.getRoutes() != null ? routes.getRoutes().size() : 0))
+                    .doOnError(error -> log.error("Routes API failed for route: ({},{}) to ({},{})",
                             request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                             request.getDestination().getLatitude(), request.getDestination().getLongitude(), error));
         });
     }
 
-    private String buildWaypointString(List<LatLng> waypoints) {
-        StringBuilder waypointBuilder = new StringBuilder();
+    private Map<String, Object> buildRoutesRequestBody(DirectionsRequest request) {
+        Map<String, Object> requestBody = new HashMap<>();
 
-        String waypointCoordinates = waypoints.stream()
-                .map(waypoint -> waypoint.getLatitude() + "," + waypoint.getLongitude())
-                .collect(Collectors.joining("|"));
-        waypointBuilder.append(waypointCoordinates);
-        return waypointBuilder.toString();
+        requestBody.put("origin", buildLocationMap(request.getOrigin()));
+        requestBody.put("destination", buildLocationMap(request.getDestination()));
+        requestBody.put("travelMode", request.getMode());
+
+        if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
+            List<LatLng> orderedWaypoints = request.getWaypoints().stream()
+                    .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
+                    .map(WaypointWithOrder::getStoppage)
+                    .toList();
+
+            List<Map<String, Object>> intermediates = new ArrayList<>();
+            for (LatLng waypoint : orderedWaypoints) {
+                intermediates.add(buildLocationMap(waypoint));
+            }
+            requestBody.put("intermediates", intermediates);
+        }
+
+        requestBody.put("languageCode", "en-US");
+        requestBody.put("units", "METRIC");
+        Map<String, Object> routeModifiers = new HashMap<>();
+        if (!request.getMode().equals(TravelMode.WALK.name())) {
+            requestBody.put("routingPreference", "TRAFFIC_AWARE");
+            routeModifiers.put("avoidTolls", false);
+            routeModifiers.put("avoidHighways", false);
+            routeModifiers.put("avoidFerries", false);
+            requestBody.put("routeModifiers", routeModifiers);
+        }
+
+
+        return requestBody;
     }
 
-    /**
-     * Generic method to handle all Google Maps API calls with functional programming
-     */
+    private Map<String, Object> buildLocationMap(LatLng coordinates) {
+        Map<String, Object> location = new HashMap<>();
+        Map<String, Object> locationObj = new HashMap<>();
+        Map<String, Object> latLng = new HashMap<>();
+
+        latLng.put("latitude", coordinates.getLatitude());
+        latLng.put("longitude", coordinates.getLongitude());
+        locationObj.put("latLng", latLng);
+        location.put("location", locationObj);
+
+        return location;
+    }
+
+    private void saveToLocalDbAsync(List<LocationMarker> locationMarkers) {
+        localMapService.saveLocationData(locationMarkers)
+                .exceptionally(throwable -> {
+                    log.warn("Failed to save location data to local DB", throwable);
+                    return null;
+                });
+    }
+
     private <T> CompletableFuture<T> callGoogleMaps(Function<WebClient, Mono<T>> apiCall) {
         CompletableFuture<T> future = new CompletableFuture<>();
 
         try {
             apiCall.apply(webClient)
-                    .doOnSubscribe(subscription -> log.debug("Initiating Google Maps API request"))
-                    .doOnSuccess(result -> {
-                        log.debug("Google Maps API request completed successfully");
-                        future.complete(result);
-                    })
-                    .doOnError(error -> {
-                        log.debug("Google Maps API request failed");
-                        ServiceException serviceException = mapToServiceException(error);
-                        future.completeExceptionally(serviceException);
-                    })
+                    .doOnSuccess(future::complete)
+                    .doOnError(error -> future.completeExceptionally(mapToServiceException(error)))
                     .onErrorMap(this::mapToServiceException)
-                    .subscribe(
-                            result -> {
-                            }, // Success handled in doOnSuccess
-                            error -> {
-                            }   // Error handled in doOnError
-                    );
-
+                    .subscribe(result -> {
+                    }, error -> {
+                    });
         } catch (Exception e) {
             log.error("Failed to initiate Google Maps API call", e);
             future.completeExceptionally(new ServiceException("Google Maps API call failed", e));
@@ -185,9 +192,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         return future;
     }
 
-    /**
-     * Map exceptions to ServiceException
-     */
     private ServiceException mapToServiceException(Throwable error) {
         if (error instanceof WebClientResponseException webError) {
             return switch (webError.getStatusCode().value()) {

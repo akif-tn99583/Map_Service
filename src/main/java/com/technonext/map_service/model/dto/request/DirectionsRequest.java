@@ -1,9 +1,9 @@
 package com.technonext.map_service.model.dto.request;
 
 import com.technonext.map_service.model.dto.response.LatLng;
-import com.technonext.map_service.model.enums.TravelMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -26,8 +26,12 @@ public class DirectionsRequest {
     @Valid
     private LatLng destination;
 
+    @Pattern(
+            regexp = "(?i)^(DRIVE|CAR|WALK|WALKING|BICYCLE|TWO_WHEELER)$",
+            message = "Travel mode must be one of: DRIVE, WALK, WALKING, BICYCLE, TWO_WHEELER"
+    )
     @Builder.Default
-    private TravelMode mode = TravelMode.DRIVING;
+    private String mode = "DRIVE";
 
     @Valid
     private List<WaypointWithOrder> waypoints;
