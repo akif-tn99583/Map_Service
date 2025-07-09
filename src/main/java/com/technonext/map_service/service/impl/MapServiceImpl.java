@@ -32,9 +32,9 @@ public class MapServiceImpl implements MapService {
     public LocationMarker getReverseGeocode(double lat, double lon, String language) {
         return executeWithTripleFallback(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(lat, lon, language),
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.reverseGeocode(lat, lon, language),
-                () -> googleMapService.reverseGeocode(lat, lon, language)
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null))
         );
     }
 
@@ -42,9 +42,9 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getGeocode(String query, String language, int limit) {
         return executeWithTripleFallback(
                 "Geocode",
-                () -> localMapService.geocode(query, language, limit),
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.geocode(query, language, limit),
-                () -> googleMapService.geocode(query, language, limit)
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null))
         );
     }
 
@@ -59,7 +59,7 @@ public class MapServiceImpl implements MapService {
                 "Directions",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request)
+                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null))
         );
     }
 
