@@ -17,6 +17,7 @@ public class AppRoutes {
         public static final String ROUTE_OPTIMIZATION = "/route-optimization";
         public static final String GEO_FENCE = "/geo-fence";
         public static final String ROUTE_PROFILE = "/route-profile";
+        public static final String SUGGESTED_LOCATIONS = "/suggested-locations";
     }
 
     public static class AnalyticsController {

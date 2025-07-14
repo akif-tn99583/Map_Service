@@ -71,6 +71,32 @@ public class MapsController {
         );
     }
 
+    @Operation(
+            summary = "Suggested Locations",
+            description = "Returns suggested locations based on user preferences and location history"
+    )
+    @GetMapping(AppRoutes.MapsController.SUGGESTED_LOCATIONS)
+    public ResponseEntity<ApiResponse<List<LocationMarker>>> getSuggestedLocations(
+            @Parameter(description = "Search query text", required = true, example = "restaurant")
+            @RequestParam String query,
+
+            @Parameter(description = "Language code (ISO 639-1)", example = "en")
+            @RequestParam(defaultValue = "en") String language,
+
+            @Parameter(description = "Maximum results to return", example = "10")
+            @RequestParam(defaultValue = "10") int limit) {
+
+        log.info("Suggested locations: query={}, language={}, limit={}",
+                query, language, limit);
+        // Call a dedicated suggested locations method in MapService (should be implemented)
+        return ResponseEntity.ok(
+                ApiResponseUtil.success(
+                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        mapService.getSuggestedLocations(query, language, limit)
+                )
+        );
+    }
+
     @PostMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
     public ResponseEntity<ApiResponse<RouteResponseDto>> getDirections(
             @Valid @RequestBody DirectionsRequest request) {
