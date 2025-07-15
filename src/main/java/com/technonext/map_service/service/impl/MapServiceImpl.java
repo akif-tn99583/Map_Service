@@ -4,8 +4,6 @@ import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.model.enums.PlaceCategory;
-import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.service.GoogleMapService;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.service.MapService;
@@ -14,12 +12,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
