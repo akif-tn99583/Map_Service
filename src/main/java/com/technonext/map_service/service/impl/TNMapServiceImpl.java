@@ -65,7 +65,7 @@ public class TNMapServiceImpl implements TNMapService {
                         request.getOrigin().getLongitude(),
                         request.getDestination().getLatitude(),
                         request.getDestination().getLongitude(),
-                        request.getMode(),
+                        request.getMode().name(),
                         callback
                 ))
                 .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson((String) jsonResponse, request));
