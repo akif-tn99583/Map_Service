@@ -71,12 +71,12 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
     //cassandra
-    implementation 'com.datastax.oss:java-driver-core:4.15.0'
-    implementation 'com.datastax.oss:java-driver-query-builder:4.15.0'
-    implementation 'com.datastax.oss:java-driver-mapper-runtime:4.15.0'
-
-    // Optional if using Spring Boot Cassandra starter (not always necessary for Scylla)
-    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
+//    implementation 'com.datastax.oss:java-driver-core:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-query-builder:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-mapper-runtime:4.15.0'
+//
+//    // Optional if using Spring Boot Cassandra starter (not always necessary for Scylla)
+//    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
 
     //postgres
     runtimeOnly 'org.postgresql:postgresql'
