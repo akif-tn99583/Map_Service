@@ -4,7 +4,6 @@ import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.enums.TravelMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -27,7 +26,6 @@ public class DirectionsRequest {
     @Valid
     private LatLng destination;
 
-    @Builder.Default
     private TravelMode mode = TravelMode.DRIVE;
 
     @Valid

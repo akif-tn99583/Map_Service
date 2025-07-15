@@ -157,7 +157,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
         requestBody.put("languageCode", "en-US");
         requestBody.put("units", "METRIC");
         Map<String, Object> routeModifiers = new HashMap<>();
-        if (!request.getMode().equals(TravelMode.WALK.name())) {
+        if (!request.getMode().equals(TravelMode.WALK)) {
             requestBody.put("routingPreference", "TRAFFIC_AWARE");
             routeModifiers.put("avoidTolls", false);
             routeModifiers.put("avoidHighways", false);
