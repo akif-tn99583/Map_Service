@@ -77,22 +77,16 @@ public class MapsController {
     )
     @GetMapping(AppRoutes.MapsController.SUGGESTED_LOCATIONS)
     public ResponseEntity<ApiResponse<List<LocationMarker>>> getSuggestedLocations(
-            @Parameter(description = "Search query text", required = true, example = "restaurant")
-            @RequestParam String query,
+            @Parameter(description = "Latitude", example = "23.748376") @RequestParam double lat,
+            @Parameter(description = "Longitude", example = "90.384253") @RequestParam double lon,
+            @Parameter(description = "Maximum results to return", example = "10") @RequestParam(defaultValue = "10") int limit) {
 
-            @Parameter(description = "Language code (ISO 639-1)", example = "en")
-            @RequestParam(defaultValue = "en") String language,
-
-            @Parameter(description = "Maximum results to return", example = "10")
-            @RequestParam(defaultValue = "10") int limit) {
-
-        log.info("Suggested locations: query={}, language={}, limit={}",
-                query, language, limit);
+        log.info("Suggested locations: lat={}, lon={}, limit={}", lat, lon, limit);
         // Call a dedicated suggested locations method in MapService (should be implemented)
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getSuggestedLocations(query, language, limit)
+                        mapService.getSuggestedLocations(lat, lon, limit)
                 )
         );
     }

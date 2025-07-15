@@ -11,6 +11,7 @@ import com.technonext.map_service.service.LocalMapService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -87,22 +88,25 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     }
 
     @Override
-    public List<LocationMarker> getSuggestedGeoCodeList(String query, String language, int limit) {
-        return List.of();
+    public List<LocationMarker> getSuggestedGeoCodeList(double lat, double lon, int limit) {
+        return geoCodingRepository.findAll(PageRequest.of(0, limit))
+                .stream()
+                .map(LocationMarker::new)
+                .toList();
     }
 
-    private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker){
+    private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker) {
 
         GeoCoding geoCoding = new GeoCoding();
 
-        geoCoding.setPlaceId ( locationMarker.getPlaceId() );
-        geoCoding.setName ( locationMarker.getAddress() );
+        geoCoding.setPlaceId(locationMarker.getPlaceId());
+        geoCoding.setName(locationMarker.getAddress());
         geoCoding.setLatitude(Double.parseDouble(String.format("%.6f", locationMarker.getLat())));
         geoCoding.setLongitude(Double.parseDouble(String.format("%.6f", locationMarker.getLng())));
-        geoCoding.setNormalizedLatLon( geoCoding.getLatitude() + "_" + geoCoding.getLongitude() );
-        geoCoding.setH3CellIndex ( h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()) );
-        geoCoding.setCategory( locationMarker.getCategory().stream().map(PlaceCategory::name).toList() );
-        geoCoding.setSource( locationMarker.getSource().name() );
+        geoCoding.setNormalizedLatLon(geoCoding.getLatitude() + "_" + geoCoding.getLongitude());
+        geoCoding.setH3CellIndex(h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()));
+        geoCoding.setCategory(locationMarker.getCategory().stream().map(PlaceCategory::name).toList());
+        geoCoding.setSource(locationMarker.getSource().name());
         geoCoding.setSearchScore(0);
 
         geoCodingRepository.save(geoCoding);

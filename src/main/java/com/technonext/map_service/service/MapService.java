@@ -13,5 +13,5 @@ public interface MapService {
     LocationMarker getReverseGeocode(double lat, double lon, String language);
     List<LocationMarker> getGeocode(String query, String language, int limit);
     RouteResponseDto getDirections(DirectionsRequest request);
-    List<LocationMarker> getSuggestedLocations(String query, String language, int limit);
+    List<LocationMarker> getSuggestedLocations(double lat, double lon, int limit);
 }

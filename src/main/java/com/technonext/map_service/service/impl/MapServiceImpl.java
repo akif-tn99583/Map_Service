@@ -68,49 +68,9 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public List<LocationMarker> getSuggestedLocations(String query, String language, int limit) {
-        log.info("Generating {} dummy suggested locations for query: {}", limit, query);
-
-        // Sample location names and addresses combined
-        String[] locations = {
-                "Lalbagh Fort, Lalbagh, Old Dhaka", "Ahsan Manzil, Kumartoli, Old Dhaka",
-                "National Parliament House, Sher-e-Bangla Nagar", "Dhakeshwari Temple, Bakshi Bazar, Old Dhaka",
-                "Sadarghat, Old Dhaka", "New Market, Azimpur", "Dhanmondi Lake, Dhanmondi",
-                "Ramna Park, Shahbag", "Gulshan Lake Park, Gulshan", "Hatirjheel, Tejgaon",
-                "Jamuna Future Park, Kuril", "Bashundhara City, Panthapath", "Star Mosque, Armanitola, Old Dhaka",
-                "Curzon Hall, Dhaka University", "Baldha Garden, Wari", "Suhrawardy Udyan, Shahbag",
-                "Banani Lake, Banani", "Uttara Lake, Uttara", "Central Shaheed Minar, Dhaka Medical College",
-                "Liberation War Museum, Agargaon"
-        };
-
-        // Lat, Long coordinates
-        double[][] coordinates = {
-                {23.7197, 90.3861}, {23.7087, 90.4064}, {23.7624, 90.3782}, {23.7197, 90.3925},
-                {23.7051, 90.4125}, {23.7335, 90.3833}, {23.7461, 90.3742}, {23.7387, 90.3957},
-                {23.7925, 90.4078}, {23.7538, 90.4074}, {23.8103, 90.4286}, {23.7508, 90.3915},
-                {23.7108, 90.4089}, {23.7285, 90.3936}, {23.7199, 90.4264}, {23.7387, 90.3957},
-                {23.7936, 90.4067}, {23.8759, 90.3795}, {23.7285, 90.3936}, {23.7774, 90.3685}
-        };
-
-        Random random = new Random();
-        List<Integer> indices = IntStream.range(0, locations.length)
-                .boxed()
-                .collect(Collectors.toList());
-        Collections.shuffle(indices, random);
-
-        return indices.stream()
-                .limit(limit)
-                .map(i -> {
-                    LocationMarker marker = new LocationMarker();
-                    marker.setName(locations[i]);
-                    marker.setAddress(locations[i]);
-                    marker.setLat(coordinates[i][0]);
-                    marker.setLng(coordinates[i][1]);
-                    marker.setCategory(List.of(PlaceCategory.POI));
-                    marker.setSource(PlaceSource.SUGGESTED);
-                    return marker;
-                })
-                .collect(Collectors.toList());
+    public List<LocationMarker> getSuggestedLocations(double lat, double lon, int limit) {
+        log.info("Getting suggested locations near lat={}, lon={} with limit={}", lat, lon, limit);
+        return localMapService.getSuggestedGeoCodeList(lat, lon, limit);
     }
 
     // New triple fallback method

@@ -10,5 +10,5 @@ public interface LocalMapService {
     CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit);
     CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language);
     CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarker) ;
-    List<LocationMarker> getSuggestedGeoCodeList(String query, String language, int limit);
+    List<LocationMarker> getSuggestedGeoCodeList(double lat, double lon, int limit);
 }
