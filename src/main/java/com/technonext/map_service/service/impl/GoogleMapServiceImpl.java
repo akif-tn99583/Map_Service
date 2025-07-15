@@ -117,21 +117,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                     .doOnError(error -> log.error("Routes API failed for route: ({},{}) to ({},{})",
                             request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                             request.getDestination().getLatitude(), request.getDestination().getLongitude(), error));
-        }).thenApply(routeResponse -> {
-            if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
-                List<LatLng> waypoints = request.getWaypoints().stream()
-                        .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
-                        .map(WaypointWithOrder::getStoppage)
-                        .toList();
-
-                List<Integer> waypointOrder = IntStream.range(0, waypoints.size())
-                        .boxed()
-                        .toList();
-
-                routeResponse.setWaypoints(waypoints);
-                routeResponse.setWaypointOrder(waypointOrder);
-            }
-            return routeResponse;
         });
     }
 

@@ -151,15 +151,11 @@ public class TNMapConverter {
                 }
             }
 
-            // Extract waypoints
-            List<LatLng> waypoints = extractWaypoints(routeResponse.path("waypoints"));
-
             // Build final response
             return RouteResponseDto.builder()
                     .startLocation(request.getOrigin())
                     .endLocation(request.getDestination())
                     .routes(routes)
-                    .waypoints(waypoints)
                     .build();
 
         } catch (JsonProcessingException e) {
@@ -200,7 +196,6 @@ public class TNMapConverter {
             case "station", "bus_station", "train_station", "railway_station" -> PlaceCategory.STATION;
             case "landmark", "monument", "building" -> PlaceCategory.LANDMARK;
             case "neighborhood", "neighbourhood", "suburb", "locality" -> PlaceCategory.NEIGHBORHOOD;
-            case "poi", "amenity", "tourism", "leisure", "restaurant", "shop" -> PlaceCategory.POI;
             default -> PlaceCategory.POI;
         };
     }
@@ -268,6 +263,7 @@ public class TNMapConverter {
                 }
 
                 Segment segment = Segment.builder()
+                        .waypointOrder(i)
                         .distance(distance)
                         .duration(duration)
                         .polyline(geometry)
@@ -364,7 +360,6 @@ public class TNMapConverter {
                 .startLocation(request.getOrigin())
                 .endLocation(request.getDestination())
                 .routes(new ArrayList<>())
-                .waypoints(new ArrayList<>())
                 .build();
     }
 }

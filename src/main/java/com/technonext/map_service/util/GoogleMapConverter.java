@@ -215,8 +215,6 @@ public class GoogleMapConverter {
             }
 
             responseBuilder.routes(routes);
-            responseBuilder.waypoints(new ArrayList<>()); // Routes API doesn't return waypoints same way
-            responseBuilder.waypointOrder(new ArrayList<>());
 
             RouteResponseDto response = responseBuilder.build();
             log.debug("Successfully parsed Routes API response: {} routes with {} total segments",
@@ -275,12 +273,14 @@ public class GoogleMapConverter {
 
         JsonNode legsArray = routeNode.get("legs");
         if (legsArray != null && legsArray.isArray()) {
+            int index = 0;
             for (JsonNode legNode : legsArray) {
                 JsonNode stepsArray = legNode.get("steps");
                 if (stepsArray != null && stepsArray.isArray()) {
                     for (JsonNode stepNode : stepsArray) {
                         Segment segment = createSegmentFromRoutesApiStep(stepNode);
                         if (segment != null) {
+                            segment.setWaypointOrder(index++);
                             segments.add(segment);
                         }
                     }
