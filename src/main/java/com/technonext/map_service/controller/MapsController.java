@@ -40,7 +40,7 @@ public class MapsController {
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getReverseGeocode(request.getLat(), request.getLon(), request.getLanguage())
+                        mapService.getReverseGeocode(request)
                 )
         );
     }
@@ -56,7 +56,7 @@ public class MapsController {
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getGeocode(request.getQuery(), request.getLanguage(), request.getLimit())
+                        mapService.getGeocode(request)
                 )
         );
     }
@@ -67,12 +67,12 @@ public class MapsController {
     )
     @GetMapping(AppRoutes.MapsController.SUGGESTED_LOCATIONS)
     public ResponseEntity<ApiResponse<List<LocationMarker>>> getSuggestedLocations(
-            @Valid @RequestBody SuggestedLocationsRequest request) {
+            @Valid SuggestedLocationsRequest request) {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getSuggestedLocations(request.getLat(), request.getLon(), request.getLimit())
+                        mapService.getSuggestedLocations(request)
                 )
         );
     }

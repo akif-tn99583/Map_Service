@@ -2,6 +2,9 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
+import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
@@ -29,22 +32,22 @@ public class MapServiceImpl implements MapService {
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
-    public LocationMarker getReverseGeocode(double lat, double lon, String language) {
+    public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
         return executeWithTripleFallback(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(lat, lon, language),
-                () -> tnMapService.reverseGeocode(lat, lon, language),
-                () -> googleMapService.reverseGeocode(lat, lon, language)
+                () -> localMapService.reverseGeocode(request),
+                () -> tnMapService.reverseGeocode(request),
+                () -> googleMapService.reverseGeocode(request)
         );
     }
 
     @Override
-    public List<LocationMarker> getGeocode(String query, String language, int limit) {
+    public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
         return executeWithTripleFallback(
                 "Geocode",
-                () -> localMapService.geocode(query, language, limit),
-                () -> tnMapService.geocode(query, language, limit),
-                () -> googleMapService.geocode(query, language, limit)
+                () -> localMapService.geocode(request),
+                () -> tnMapService.geocode(request),
+                () -> googleMapService.geocode(request)
         );
     }
 
@@ -64,12 +67,11 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public List<LocationMarker> getSuggestedLocations(double lat, double lon, int limit) {
-        log.info("Getting suggested locations near lat={}, lon={} with limit={}", lat, lon, limit);
-        return localMapService.getSuggestedGeoCodeList(lat, lon, limit);
+    public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
+        log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
+        return localMapService.getSuggestedLocations(request);
     }
 
-    // New triple fallback method
     private <T> T executeWithTripleFallback(String operationName,
                                             Supplier<CompletableFuture<T>> localCall,
                                             Supplier<CompletableFuture<T>> tnMapCall,
@@ -109,5 +111,4 @@ public class MapServiceImpl implements MapService {
             throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
         }
     }
-
 }

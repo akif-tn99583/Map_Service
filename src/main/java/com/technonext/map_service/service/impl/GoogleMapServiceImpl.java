@@ -2,6 +2,8 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
@@ -41,14 +43,14 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     private static final String ROUTES_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
 
     @Override
-    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        log.info("Places Text Search: Processing query: {}, language: {}, limit: {}", query, language, limit);
+    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+        log.info("Places Text Search: Processing query: {}, language: {}, limit: {}", request.getQuery(), request.getLanguage(), request.getLimit());
 
         return callGoogleMaps(client -> {
             Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("textQuery", query);
-            requestBody.put("languageCode", language);
-            requestBody.put("maxResultCount", Math.min(Math.max(limit, 1), 20));
+            requestBody.put("textQuery", request.getQuery());
+            requestBody.put("languageCode", request.getLanguage());
+            requestBody.put("maxResultCount", Math.min(Math.max(request.getLimit(), 1), 20));
 
             return client.post()
                     .uri(PLACES_TEXT_SEARCH_URL)
@@ -58,9 +60,9 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                     .bodyValue(requestBody)
                     .retrieve()
                     .bodyToMono(String.class)
-                    .map(response -> googleMapConverter.parseNewPlacesApiToLocationMarkers(response, limit))
+                    .map(response -> googleMapConverter.parseNewPlacesApiToLocationMarkers(response, request.getLimit()))
                     .doOnSuccess(list -> log.info("Places Text Search successful: {} results", list.size()))
-                    .doOnError(err -> log.error("Places Text Search failed for query: {}", query, err));
+                    .doOnError(err -> log.error("Places Text Search failed for query: {}", request.getQuery(), err));
         }).thenApply(locationMarkers -> {
             saveToLocalDbAsync(locationMarkers);
             return locationMarkers;
@@ -68,21 +70,21 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     }
 
     @Override
-    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
-        log.info("Reverse geocoding at coordinates: {},{}, language: {}", lat, lon, language);
+    public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
+        log.info("Reverse geocoding at coordinates: {},{}, language: {}", request.getLat(), request.getLon(), request.getLanguage());
 
         return callGoogleMaps(client ->
                 client.get()
                         .uri(GEOCODE_URL, uriBuilder -> uriBuilder
-                                .queryParam("latlng", lat + "," + lon)
-                                .queryParam("language", language)
+                                .queryParam("latlng", request.getLat() + "," + request.getLon())
+                                .queryParam("language", request.getLanguage())
                                 .queryParam("key", apiKey)
                                 .build())
                         .retrieve()
                         .bodyToMono(SimpleGeocodingResponse.class)
                         .map(googleMapConverter::fromSimpleGeocodingResponse)
                         .doOnSuccess(marker -> log.info("Reverse geocoding successful: {}", marker.getAddress()))
-                        .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}", lat, lon, error))
+                        .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}", request.getLat(), request.getLon(), error))
         ).thenApply(locationMarker -> {
             saveToLocalDbAsync(List.of(locationMarker));
             return locationMarker;
@@ -116,7 +118,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                             request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                             request.getDestination().getLatitude(), request.getDestination().getLongitude(), error));
         }).thenApply(routeResponse -> {
-            // Populate waypoints from original request
             if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
                 List<LatLng> waypoints = request.getWaypoints().stream()
                         .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
@@ -164,7 +165,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             routeModifiers.put("avoidFerries", false);
             requestBody.put("routeModifiers", routeModifiers);
         }
-
 
         return requestBody;
     }

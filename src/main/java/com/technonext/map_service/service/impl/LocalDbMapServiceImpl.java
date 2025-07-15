@@ -1,6 +1,9 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
+import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
 import com.technonext.map_service.model.enums.PlaceCategory;
@@ -28,11 +31,10 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     private final RedisService redisService;
     private final H3Service h3Service;
 
-
     @Override
-    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
+    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
         return CompletableFuture.supplyAsync(() -> {
-            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWithIgnoringCase(query, Limit.of(limit))
+            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWithIgnoringCase(request.getQuery(), Limit.of(request.getLimit()))
                     .stream()
                     .map(LocationMarker::new)
                     .toList();
@@ -46,9 +48,9 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     }
 
     @Override
-    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
+    public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
         return CompletableFuture.supplyAsync(() -> {
-            String normalizedLatLon = lat + "_" + lon;
+            String normalizedLatLon = request.getLat() + "_" + request.getLon();
             GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
 
             if (geo == null) {
@@ -62,7 +64,6 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     @Override
     public CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarkers) {
         return CompletableFuture.supplyAsync(() -> {
-            // Step 1: Get all normalized lat/lon keys
             List<String> normalizedKeys = locationMarkers.stream()
                     .peek(marker -> {
                         marker.setLat(Double.parseDouble(String.format("%.6f", marker.getLat())));
@@ -71,13 +72,11 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                     .map(marker -> marker.getLat() + "_" + marker.getLng())
                     .toList();
 
-            // Step 2: Fetch existing entries in one call
             List<GeoCoding> existing = geoCodingRepository.findAllByNormalizedLatLonIn(normalizedKeys);
             Set<String> existingKeys = existing.stream()
                     .map(GeoCoding::getNormalizedLatLon)
                     .collect(Collectors.toSet());
 
-            // Step 3: Filter only new ones
             List<GeoCoding> toSave = locationMarkers.stream()
                     .map(this::geoCodingFromLocationMarker)
                     .filter(g -> !existingKeys.contains(g.getNormalizedLatLon()))
@@ -88,15 +87,14 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     }
 
     @Override
-    public List<LocationMarker> getSuggestedGeoCodeList(double lat, double lon, int limit) {
-        return geoCodingRepository.findAll(PageRequest.of(0, limit))
+    public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
+        return geoCodingRepository.findAll(PageRequest.of(0, request.getLimit()))
                 .stream()
                 .map(LocationMarker::new)
                 .toList();
     }
 
     private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker) {
-
         GeoCoding geoCoding = new GeoCoding();
 
         geoCoding.setPlaceId(locationMarker.getPlaceId());
@@ -112,6 +110,5 @@ public class LocalDbMapServiceImpl implements LocalMapService {
         geoCodingRepository.save(geoCoding);
 
         return geoCoding;
-
     }
 }

@@ -2,6 +2,8 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.LocalMapService;
@@ -26,34 +28,32 @@ public class TNMapServiceImpl implements TNMapService {
     private final LocalMapService localMapService;
     private final TNMapConverter tnMapConverter;
 
-
     @Override
-    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
-        return callSdk(callback -> sdk.reversegeocode(lat, lon, callback))
-                .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson((String) jsonResponse, lat, lon))
+    public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
+        return callSdk(callback -> sdk.reversegeocode(request.getLat(), request.getLon(), callback))
+                .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson((String) jsonResponse, request.getLat(), request.getLon()))
                 .thenApply(locationMarker -> {
                     localMapService.saveLocationData(List.of(locationMarker))
                             .exceptionally(throwable -> {
                                 log.warn("Failed to save reverse geocode result to local DB", throwable);
-                                return null; // Don't fail the main flow
+                                return null;
                             });
                     return locationMarker;
                 });
     }
 
     @Override
-    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        return callSdk(callback -> sdk.geocode(query, language, limit, callback))
+    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+        return callSdk(callback -> sdk.geocode(request.getQuery(), request.getLanguage(), request.getLimit(), callback))
                 .thenApply(jsonResponse -> tnMapConverter.fromGeocodeJson((String) jsonResponse))
                 .thenApply(locationMarkers -> {
-                    // Save to local DB asynchronously without blocking the response
                     localMapService.saveLocationData(locationMarkers)
                             .exceptionally(throwable -> {
                                 log.warn("Failed to save geocode results to local DB", throwable);
-                                return null; // Don't fail the main flow
+                                return null;
                             });
 
-                    return locationMarkers; // Return the original data unchanged
+                    return locationMarkers;
                 });
     }
 
@@ -89,7 +89,6 @@ public class TNMapServiceImpl implements TNMapService {
                 }
             });
         } catch (Exception e) {
-
             log.error("TNMap SDK invocation failed", e);
             future.completeExceptionally(new ServiceException("TNMap service failed", e));
         }
