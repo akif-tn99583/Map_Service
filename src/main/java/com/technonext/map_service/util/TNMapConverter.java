@@ -318,30 +318,30 @@ public class TNMapConverter {
     }
 
     // Helper method to extract waypoints
-    private List<LatLng> extractWaypoints(JsonNode waypointsArray) {
-        List<LatLng> waypoints = new ArrayList<>();
-
-        if (!waypointsArray.isArray()) {
-            return waypoints;
-        }
-
-        for (JsonNode waypoint : waypointsArray) {
-            try {
-                JsonNode location = waypoint.path("location");
-                if (location.isArray() && location.size() >= 2) {
-                    LatLng waypointLocation = LatLng.builder()
-                            .longitude(location.get(0).asDouble()) // TNMap uses [lng, lat]
-                            .latitude(location.get(1).asDouble())
-                            .build();
-                    waypoints.add(waypointLocation);
-                }
-            } catch (Exception e) {
-                log.warn("Failed to extract waypoint: {}", e.getMessage());
-            }
-        }
-
-        return waypoints;
-    }
+//    private List<LatLng> extractWaypoints(JsonNode waypointsArray) {
+//        List<LatLng> waypoints = new ArrayList<>();
+//
+//        if (!waypointsArray.isArray()) {
+//            return waypoints;
+//        }
+//
+//        for (JsonNode waypoint : waypointsArray) {
+//            try {
+//                JsonNode location = waypoint.path("location");
+//                if (location.isArray() && location.size() >= 2) {
+//                    LatLng waypointLocation = LatLng.builder()
+//                            .longitude(location.get(0).asDouble()) // TNMap uses [lng, lat]
+//                            .latitude(location.get(1).asDouble())
+//                            .build();
+//                    waypoints.add(waypointLocation);
+//                }
+//            } catch (Exception e) {
+//                log.warn("Failed to extract waypoint: {}", e.getMessage());
+//            }
+//        }
+//
+//        return waypoints;
+//    }
 
     // Helper method to create default location marker
     private LocationMarker createDefaultLocationMarker(double lat, double lon) {
