@@ -1,12 +1,10 @@
 package com.technonext.map_service.model.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import jakarta.validation.constraints.*;
 
 /**
  * Request DTO for place search operations
@@ -19,7 +17,7 @@ import jakarta.validation.constraints.*;
 public class PlaceSearchRequest {
 
     @NotBlank(message = "Search query cannot be blank")
-    @Size(min = 2, max = 100, message = "Search query must be between 2 and 100 characters")
+    @Size(min = 2, max = 20, message = "Search query must be between 2 and 20 characters")
     private String query;
 
     @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code")
