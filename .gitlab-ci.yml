@@ -48,6 +48,7 @@ trivy_scan:
   - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
   - echo $TRIVY_VERSION
   - curl -L https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz | tar -zxvf - # Download and extract Trivy
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
     - echo "Running Trivy scan on $IMAGE_NAME:$TAG..."
     - ./trivy clean --scan-cache  # Clear cache to ensure fresh DB
@@ -73,7 +74,8 @@ trivy_scan:
 push_image_dev:
   stage: push_dev
   needs:
-    - build_image_dev
+    #- build_image_dev
+    - trivy_scan
   script:
     - echo "Pushing the Docker image..."
     - docker push $IMAGE_NAME:$TAG
