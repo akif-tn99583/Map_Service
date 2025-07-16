@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class Segment {
+    private Integer waypointOrder;
     private Double distance;        // Distance of this segment in meters
     private Double duration;        // Duration of this segment in seconds
     private String polyline;        // Polyline for this segment

@@ -3,21 +3,21 @@ package com.technonext.map_service.controller;
 import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.common.constant.MessageConstants;
 import com.technonext.map_service.model.common.ApiResponse;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
+import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.service.MapService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -33,16 +33,12 @@ public class MapsController {
     @Operation(summary = "Reverse Geocoding", description = "Convert latitude and longitude to a readable address.")
     @GetMapping(AppRoutes.MapsController.REVERSE_GEOCODE)
     public ResponseEntity<ApiResponse<LocationMarker>> reverseGeocode(
-            @Parameter(description = "Latitude", example = "23.748376") @RequestParam double lat,
-            @Parameter(description = "Longitude", example = "90.384253") @RequestParam double lon,
-            @Parameter(description = "Language code (ISO 639-1)", example = "en") @RequestParam(defaultValue = "en") String language) {
-
-        log.info("Reverse geocode: lat={}, lon={}, language={}", lat, lon, language);
+            @Valid ReverseGeocodeRequest request) {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getReverseGeocode(lat,lon,language)
+                        mapService.getReverseGeocode(request)
                 )
         );
     }
@@ -53,42 +49,45 @@ public class MapsController {
     )
     @GetMapping(AppRoutes.MapsController.PLACES_SEARCH)
     public ResponseEntity<ApiResponse<List<LocationMarker>>> searchPlaces(
-            @Parameter(description = "Search query text", required = true, example = "restaurant")
-            @RequestParam String query,
+            @Valid PlaceSearchRequest request) {
 
-            @Parameter(description = "Language code (ISO 639-1)", example = "en")
-            @RequestParam(defaultValue = "en") String language,
-
-            @Parameter(description = "Maximum results to return", example = "10")
-            @RequestParam(defaultValue = "10") int limit) {
-
-        log.info("Place search: query={}, language={}, limit={}",
-                query, language, limit);
-        // Call a dedicated place search method in MapService (should be implemented)
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getGeocode(query, language, limit)
+                        mapService.getGeocode(request)
                 )
         );
     }
 
-    @Operation(summary = "Distance Matrix Details", description = "Get detailed routing info between points.")
-    @GetMapping(AppRoutes.MapsController.DISTANCE_MATRIX_DETAILS)
-    public ResponseEntity<ApiResponse<RouteResponseDto>> getDistanceMatrixDetails(
-            @Parameter(description = "From latitude", example = "23.810034") @RequestParam double fromLat,
-            @Parameter(description = "From longitude", example = "90.416445") @RequestParam double fromLon,
-            @Parameter(description = "To latitude", example = "23.802909") @RequestParam double toLat,
-            @Parameter(description = "To longitude", example = "90.422608") @RequestParam double toLon,
-            @Parameter(description = "Travel mode", example = "WALKING") @RequestParam(defaultValue = "WALKING") TravelMode mode) {
+    @Operation(
+            summary = "Get Suggested Locations",
+            description = "Returns location suggestions based on user lat long"
+    )
+    @GetMapping(AppRoutes.MapsController.SUGGESTED_LOCATIONS)
+    public ResponseEntity<ApiResponse<List<LocationMarker>>> getSuggestedLocations(
+            @Valid SuggestedLocationsRequest request) {
 
-        log.info("Distance matrix details: from=({}, {}), to=({}, {}), mode={}", fromLat, fromLon, toLat, toLon, mode);
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.MapsController.MAP_DATA_FETCHED,
-                        mapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode.name())
+                        mapService.getSuggestedLocations(request)
                 )
         );
     }
 
+    @Operation(
+            summary = "Get Directions",
+            description = "Calculate turn-by-turn directions and route information between origin and destination with optional waypoints"
+    )
+    @PostMapping(AppRoutes.MapsController.DIRECTIONS)
+    public ResponseEntity<ApiResponse<RouteResponseDto>> getDirections(
+            @Valid @RequestBody DirectionsRequest request) {
+
+        return ResponseEntity.ok(
+                ApiResponseUtil.success(
+                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        mapService.getDirections(request)
+                )
+        );
+    }
 }

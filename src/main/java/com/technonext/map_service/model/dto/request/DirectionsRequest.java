@@ -1,0 +1,31 @@
+package com.technonext.map_service.model.dto.request;
+
+import com.technonext.map_service.model.dto.response.LatLng;
+import com.technonext.map_service.model.enums.TravelMode;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Valid
+public class DirectionsRequest {
+
+    @NotNull(message = "Origin location is required")
+    @Valid
+    private LatLng origin;
+
+    @NotNull(message = "Destination location is required")
+    @Valid
+    private LatLng destination;
+
+    private TravelMode mode = TravelMode.DRIVE;
+
+    @Valid
+    private List<WaypointWithOrder> waypoints;
+}

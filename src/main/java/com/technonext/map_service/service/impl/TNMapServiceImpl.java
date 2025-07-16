@@ -1,6 +1,9 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.LocalMapService;
@@ -8,9 +11,6 @@ import com.technonext.map_service.service.TNMapService;
 import com.technonext.map_service.util.TNMapConverter;
 import com.technonext.network.TNMapSDK;
 import com.technonext.network.data.ApiError;
-import com.technonext.network.data.model.distance.DistanceMatrixResponse;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
-import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,68 +25,50 @@ import java.util.function.Consumer;
 public class TNMapServiceImpl implements TNMapService {
 
     private final TNMapSDK sdk;
-    private final TNMapConverter tnMapConverter;
     private final LocalMapService localMapService;
+    private final TNMapConverter tnMapConverter;
 
     @Override
-    public CompletableFuture<LocationMarker> reverseGeocode(double lat, double lon, String language) {
-        CompletableFuture<ReverseGeocodeResponse> future = callSdk(callback -> sdk.reversegeocode(lat, lon, language, callback));
-        return future.thenApply(tnMapConverter::fromReverseGeocode)
+    public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
+        return callSdk(callback -> sdk.reversegeocode(request.getLat(), request.getLon(), callback))
+                .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson((String) jsonResponse, request.getLat(), request.getLon()))
                 .thenApply(locationMarker -> {
-                    // Save to local DB asynchronously without blocking the response
                     localMapService.saveLocationData(List.of(locationMarker))
                             .exceptionally(throwable -> {
                                 log.warn("Failed to save reverse geocode result to local DB", throwable);
-                                return null; // Don't fail the main flow
+                                return null;
                             });
-
-                    return locationMarker; // Return the original data unchanged
+                    return locationMarker;
                 });
     }
 
     @Override
-    public CompletableFuture<List<LocationMarker>> geocode(String query, String language, int limit) {
-        CompletableFuture<GeocodeResponse> future = callSdk(callback -> sdk.geocode(query, language, limit, callback));
-        return future.thenApply(tnMapConverter::fromGeocode)
+    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+        return callSdk(callback -> sdk.geocode(request.getQuery(), request.getLanguage(), request.getLimit(), callback))
+                .thenApply(jsonResponse -> tnMapConverter.fromGeocodeJson((String) jsonResponse))
                 .thenApply(locationMarkers -> {
-                    // Save to local DB asynchronously without blocking the response
                     localMapService.saveLocationData(locationMarkers)
                             .exceptionally(throwable -> {
                                 log.warn("Failed to save geocode results to local DB", throwable);
-                                return null; // Don't fail the main flow
+                                return null;
                             });
 
-                    return locationMarkers; // Return the original data unchanged
+                    return locationMarkers;
                 });
     }
 
     @Override
-    public CompletableFuture<DistanceMatrixResponse> getDistanceMatrix(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        return callSdk(callback -> sdk.getDistanceMatrix(fromLat, fromLon, toLat, toLon, mode, callback));
-    }
-
-//    //Todo: Uncomment when distance matrix details are enabled in TNMap SDK
-//    @Override
-//    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-//        CompletableFuture<DistanceMatrixDetailsResponse> future = callSdk(callback -> sdk.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode, callback));
-//        return future.thenApply(distanceMatrixDetailsResponse -> tnMapConverter.fromDistanceMatrixDetails(distanceMatrixDetailsResponse,
-//                LatLng.builder()
-//                        .latitude(fromLat)
-//                        .longitude(fromLon)
-//                        .name("")
-//                        .build(),
-//                LatLng.builder()
-//                        .latitude(toLat)
-//                        .longitude(toLon)
-//                        .build()));
-//    }
-
-    @Override
-    public CompletableFuture<RouteResponseDto> getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
-        // Always force fallback to Google Maps for distance matrix details
-        CompletableFuture<RouteResponseDto> future = new CompletableFuture<>();
-        future.completeExceptionally(new ServiceException("TNMap distance matrix details disabled - using Google fallback"));
-        return future;
+    public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
+        return callSdk(callback ->
+                sdk.getDistanceMatrixDetails(
+                        request.getOrigin().getLatitude(),
+                        request.getOrigin().getLongitude(),
+                        request.getDestination().getLatitude(),
+                        request.getDestination().getLongitude(),
+                        request.getMode().name(),
+                        callback
+                ))
+                .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson((String) jsonResponse, request));
     }
 
     private <T> CompletableFuture<T> callSdk(Consumer<TNMapSDK.ResponseCallback<T>> sdkMethod) {
@@ -96,6 +78,7 @@ public class TNMapServiceImpl implements TNMapService {
             sdkMethod.accept(new TNMapSDK.ResponseCallback<>() {
                 @Override
                 public void onSuccess(T response) {
+                    log.debug("TNMap SDK response received");
                     future.complete(response);
                 }
 

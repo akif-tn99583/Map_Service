@@ -1,7 +1,11 @@
 package com.technonext.map_service.model.enums;
 
 public enum TravelMode {
-    DRIVING,
+    DRIVE,
+    CAR,
+    BIKE,
+    WALK,
     WALKING,
-    BICYCLING
+    BICYCLE,
+    TWO_WHEELER
 }

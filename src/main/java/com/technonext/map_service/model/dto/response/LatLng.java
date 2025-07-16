@@ -12,5 +12,5 @@ import lombok.NoArgsConstructor;
 public class LatLng {
     private Double latitude;
     private Double longitude;
-    private String name;
+//    private String name;
 }

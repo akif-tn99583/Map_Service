@@ -1,6 +1,10 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
+import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.GoogleMapService;
@@ -28,36 +32,46 @@ public class MapServiceImpl implements MapService {
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
-    public LocationMarker getReverseGeocode(double lat, double lon, String language) {
+    public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
         return executeWithTripleFallback(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(lat, lon, language),
-                () -> tnMapService.reverseGeocode(lat, lon, language),
-                () -> googleMapService.reverseGeocode(lat, lon, language)
+                () -> localMapService.reverseGeocode(request),
+                () -> tnMapService.reverseGeocode(request),
+                () -> googleMapService.reverseGeocode(request)
         );
     }
 
     @Override
-    public List<LocationMarker> getGeocode(String query, String language, int limit) {
+    public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
         return executeWithTripleFallback(
                 "Geocode",
-                () -> localMapService.geocode(query, language, limit),
-                () -> tnMapService.geocode(query, language, limit),
-                () -> googleMapService.geocode(query, language, limit)
+                () -> localMapService.geocode(request),
+                () -> tnMapService.geocode(request),
+                () -> googleMapService.geocode(request)
         );
     }
 
     @Override
-    public RouteResponseDto getDistanceMatrixDetails(double fromLat, double fromLon, double toLat, double toLon, String mode) {
+    public RouteResponseDto getDirections(DirectionsRequest request) {
+        log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
+                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
+                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
+                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
+
         return executeWithTripleFallback(
-                "Distance matrix details",
+                "Directions",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
-                () -> tnMapService.getDistanceMatrixDetails(fromLat, fromLon, toLat, toLon, mode),
-                () -> googleMapService.getDirections(fromLat, fromLon, toLat, toLon, mode)
+                () -> tnMapService.getDirections(request),
+                () -> googleMapService.getDirections(request)
         );
     }
 
-    // New triple fallback method
+    @Override
+    public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
+        log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
+        return localMapService.getSuggestedLocations(request);
+    }
+
     private <T> T executeWithTripleFallback(String operationName,
                                             Supplier<CompletableFuture<T>> localCall,
                                             Supplier<CompletableFuture<T>> tnMapCall,
@@ -97,5 +111,4 @@ public class MapServiceImpl implements MapService {
             throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
         }
     }
-
 }

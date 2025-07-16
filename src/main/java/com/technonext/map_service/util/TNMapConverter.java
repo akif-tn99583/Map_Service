@@ -1,13 +1,13 @@
 package com.technonext.map_service.util;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
-import com.technonext.network.data.model.distanceMatrixDetails.*;
-import com.technonext.network.data.model.geocode.GeocodeData;
-import com.technonext.network.data.model.geocode.GeocodeResponse;
-import com.technonext.network.data.model.reversGeocode.Address;
-import com.technonext.network.data.model.reversGeocode.ReverseGeocodeResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -17,203 +17,171 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Converter to transform TN Map service responses to LocationMarker DTOs
+ * Converter to transform TN Map JSON responses to DTOs
  */
 @Component
 @Slf4j
 @RequiredArgsConstructor
 public class TNMapConverter {
 
-    private final AddressProcessor addressProcessor;
+    private final ObjectMapper objectMapper;
 
     /**
-     * Convert TN Map reverse geocode response to LocationMarker
+     * Convert TN Map reverse geocode JSON response to LocationMarker
      */
-    public LocationMarker fromReverseGeocode(ReverseGeocodeResponse response) {
+    public LocationMarker fromReverseGeocodeJson(String jsonResponse, double lat, double lon) {
         try {
-            if (response == null || !response.getStatus() || response.getData() == null) {
-                return createDefaultMarker();
+            JsonNode root = objectMapper.readTree(jsonResponse);
+
+            if (!root.path("status").asBoolean()) {
+                log.warn("TNMap API returned error: {}", root.path("message").asText());
+                return createDefaultLocationMarker(lat, lon);
             }
 
-            // Extract coordinates from response (stored as strings)
-            double lat = Double.parseDouble(response.getData().getLat());
-            double lng = Double.parseDouble(response.getData().getLon());
-
-            // Collect all address components for processing
-            List<String> addressParts = new ArrayList<>();
-
-            // Add primary identifiers
-            if (response.getData().getDisplayName() != null) {
-                addressParts.add(response.getData().getDisplayName());
+            JsonNode data = root.path("data");
+            if (data.isMissingNode()) {
+                return createDefaultLocationMarker(lat, lon);
             }
 
-            if (response.getData().getName() != null) {
-                addressParts.add(response.getData().getName());
-            }
-
-            // Add address components if available
-            if (response.getData().getAddress() != null) {
-                Address addr = response.getData().getAddress();
-
-                // Add all address fields if they exist
-                addIfNotNull(addressParts, addr.getRoad());
-                addIfNotNull(addressParts, addr.getSuburb());
-                addIfNotNull(addressParts, addr.getBorough());
-                addIfNotNull(addressParts, addr.getCity());
-                addIfNotNull(addressParts, addr.getStateDistrict());
-                addIfNotNull(addressParts, addr.getState());
-                addIfNotNull(addressParts, addr.getMunicipality());
-                addIfNotNull(addressParts, addr.getPostcode());
-
-                // Build country with code if available
-                if (addr.getCountry() != null) {
-                    String countryText = addr.getCountry();
-                    if (addr.getCountryCode() != null) {
-                        countryText += " (" + addr.getCountryCode() + ")";
-                    }
-                    addressParts.add(countryText);
-                }
-            }
-
-            // Process address components using AddressProcessor
-            String formattedAddress;
-            if (!addressParts.isEmpty()) {
-                formattedAddress = addressProcessor.processAddress(addressParts);
-            } else {
-                formattedAddress = "Location at " + lat + ", " + lng;
-            }
-
-            // Get category from response or use default
-            PlaceCategory category = determinePlaceCategory(response.getData());
+            log.info("Reverse geocode response: {}", data);
 
             return LocationMarker.builder()
                     .lat(lat)
-                    .lng(lng)
-                    .address(formattedAddress)
-                    .category(List.of(category))
+                    .lng(lon)
+                    .name(data.path("display_name").asText(null))
+                    .address(data.path("display_address").asText(null))
+                    .category(determinePlaceCategoryFromJson(data))
                     .source(PlaceSource.MAP_PIN)
+                    .placeId(data.path("place_id").asText(null))
                     .build();
-        } catch (Exception e) {
-            log.error("Error converting TN reverse geocode response: {}", e.getMessage());
-            return createDefaultMarker();
+
+        } catch (JsonProcessingException e) {
+            log.error("Failed to parse reverse geocode JSON response", e);
+            throw new ServiceException("Failed to parse reverse geocode response", e);
         }
     }
 
     /**
-     * Helper method to add non-null, non-empty strings to a list
+     * Convert TN Map geocode JSON response to a list of LocationMarker objects
      */
-    private void addIfNotNull(List<String> list, String value) {
-        if (value != null && !value.isEmpty()) {
-            list.add(value);
-        }
-    }
-
-    /**
-     * Convert TN Map geocode response to a list of LocationMarker objects
-     */
-    public List<LocationMarker> fromGeocode(GeocodeResponse response) {
+    public List<LocationMarker> fromGeocodeJson(String jsonResponse) {
         try {
-            if (response == null || !response.isStatus() ||
-                    response.getData() == null || response.getData().isEmpty()) {
+            JsonNode root = objectMapper.readTree(jsonResponse);
+
+            if (!root.path("status").asBoolean()) {
+                log.warn("TNMap API returned error: {}", root.path("message").asText());
                 return Collections.emptyList();
             }
 
+            JsonNode dataArray = root.path("data");
+            if (!dataArray.isArray() || dataArray.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            log.info("Geocode response: {}", dataArray);
             List<LocationMarker> markers = new ArrayList<>();
 
             // Process each result
-            for (GeocodeData result : response.getData()) {
+            for (JsonNode result : dataArray) {
                 try {
                     // Extract coordinates
-                    double lat = Double.parseDouble(result.getLat());
-                    double lng = Double.parseDouble(result.getLon());
-
-                    // Use display_name as primary address, fallback to name if not available
-                    String formattedAddress;
-                    if (result.getDisplay_name() != null && !result.getDisplay_name().isEmpty()) {
-                        formattedAddress = result.getDisplay_name();
-                    } else if (result.getName() != null && !result.getName().isEmpty()) {
-                        formattedAddress = result.getName();
-                    } else {
-                        formattedAddress = "Location at " + lat + ", " + lng;
-                    }
-
-                    // Determine category using enum
-                    PlaceCategory category = determinePlaceCategory(result);
+                    double lat = result.path("lat").asDouble();
+                    double lng = result.path("lon").asDouble();
 
                     // Create marker and add to list
                     LocationMarker marker = LocationMarker.builder()
                             .lat(lat)
                             .lng(lng)
-                            .address(formattedAddress)
-                            .category(List.of(category))
+                            .name(result.path("name").asText(null))
+                            .address(result.path("display_name").asText(null))
+                            .category(List.of(mapStringToPlaceCategory(result.path("addresstype").asText(null))))
                             .source(PlaceSource.GEOCODING)
+                            .placeId(result.path("place_id").asText(null))
                             .build();
 
                     markers.add(marker);
-                } catch (NumberFormatException e) {
-                    log.warn("Invalid coordinates in geocode result - lat: {}, lon: {}",
-                            result.getLat(), result.getLon());
                 } catch (Exception e) {
                     log.warn("Skipping invalid result in geocode response: {}", e.getMessage());
                 }
             }
 
             return markers;
-        } catch (Exception e) {
-            log.error("Error converting TN geocode response to list: {}", e.getMessage());
-            return Collections.emptyList();
+
+        } catch (JsonProcessingException e) {
+            log.error("Failed to parse geocode JSON response", e);
+            throw new ServiceException("Failed to parse geocode response", e);
         }
     }
 
     /**
-     * Determine PlaceCategory from reverse geocode response data
+     * Convert TN Map directions JSON response to RouteResponseDto
      */
-    private PlaceCategory determinePlaceCategory(com.technonext.network.data.model.reversGeocode.Data data) {
-        // Check category field first
-        if (data.getCategory() != null && !data.getCategory().isEmpty()) {
-            return mapStringToPlaceCategory(data.getCategory());
-        }
+    public RouteResponseDto fromDirectionsJson(String jsonResponse, DirectionsRequest request) {
+        try {
+            JsonNode root = objectMapper.readTree(jsonResponse);
 
-        // Check type field
-        if (data.getType() != null && !data.getType().isEmpty()) {
-            return mapStringToPlaceCategory(data.getType());
-        }
+            if (!root.path("status").asBoolean()) {
+                String errorMessage = root.path("message").asText("Unknown error");
+                log.warn("TNMap API returned error: {}", errorMessage);
+                throw new ServiceException("TNMap API error: " + errorMessage);
+            }
 
-        // Check addresstype field
-        if (data.getAddresstype() != null && !data.getAddresstype().isEmpty()) {
-            return mapStringToPlaceCategory(data.getAddresstype());
+            JsonNode routeResponse = root.path("data").path("routeResponse");
+            log.info("Route response: {}", routeResponse);
+
+            if (routeResponse.isMissingNode()) {
+                log.warn("No route response found");
+                return createEmptyRouteResponse(request);
+            }
+
+            // Extract routes
+            JsonNode routesArray = routeResponse.path("routes");
+            if (!routesArray.isArray() || routesArray.isEmpty()) {
+                log.warn("No routes found in response");
+                return createEmptyRouteResponse(request);
+            }
+
+            List<RouteDto> routes = new ArrayList<>();
+
+            // Process each route
+            for (JsonNode routeNode : routesArray) {
+                RouteDto route = extractRouteDto(routeNode);
+                if (route != null) {
+                    routes.add(route);
+                }
+            }
+
+            // Build final response
+            return RouteResponseDto.builder()
+                    .startLocation(request.getOrigin())
+                    .endLocation(request.getDestination())
+                    .routes(routes)
+                    .build();
+
+        } catch (JsonProcessingException e) {
+            log.error("Failed to parse directions JSON response", e);
+            throw new ServiceException("Failed to parse directions response", e);
+        }
+    }
+
+    // Helper method to determine place category from JSON
+    private List<PlaceCategory> determinePlaceCategoryFromJson(JsonNode data) {
+        List<PlaceCategory> categories = new ArrayList<>();
+        JsonNode addressTypes = data.path("addresstypes");
+
+        if (addressTypes.isArray() && !addressTypes.isEmpty()) {
+            for (JsonNode type : addressTypes) {
+                PlaceCategory category = mapStringToPlaceCategory(type.asText());
+                categories.add(category);
+            }
+            return categories;
         }
 
         // Default to POI
-        return PlaceCategory.POI;
+        return List.of(PlaceCategory.POI);
     }
 
-    /**
-     * Determine PlaceCategory from geocode data
-     */
-    private PlaceCategory determinePlaceCategory(GeocodeData data) {
-        // Check category field first
-        if (data.getCategory() != null && !data.getCategory().isEmpty()) {
-            return mapStringToPlaceCategory(data.getCategory());
-        }
-
-        // Check type field
-        if (data.getType() != null && !data.getType().isEmpty()) {
-            return mapStringToPlaceCategory(data.getType());
-        }
-
-        // Check addressType field
-        if (data.getAddressType() != null && !data.getAddressType().isEmpty()) {
-            return mapStringToPlaceCategory(data.getAddressType());
-        }
-
-        // Default to POI
-        return PlaceCategory.POI;
-    }
-
-    /**
-     * Map string values to PlaceCategory enum
-     */
+    // Helper method to map string to PlaceCategory
     private PlaceCategory mapStringToPlaceCategory(String categoryString) {
         if (categoryString == null || categoryString.isEmpty()) {
             return PlaceCategory.POI;
@@ -221,280 +189,177 @@ public class TNMapConverter {
 
         String normalized = categoryString.toLowerCase().trim();
 
-        // Map common category strings to enum values
         return switch (normalized) {
-            case "home", "residential" -> PlaceCategory.HOME;
+            case "home", "residential", "house" -> PlaceCategory.HOME;
             case "work", "office", "business" -> PlaceCategory.WORK;
             case "airport", "aerodrome" -> PlaceCategory.AIRPORT;
             case "station", "bus_station", "train_station", "railway_station" -> PlaceCategory.STATION;
             case "landmark", "monument", "building" -> PlaceCategory.LANDMARK;
             case "neighborhood", "neighbourhood", "suburb", "locality" -> PlaceCategory.NEIGHBORHOOD;
-            case "poi", "amenity", "tourism", "leisure" -> PlaceCategory.POI;
-            default ->
-                // For any unrecognized category, default to POI
-                    PlaceCategory.POI;
+            default -> PlaceCategory.POI;
         };
     }
 
-    /**
-     * Create a default marker when conversion fails
-     */
-    private LocationMarker createDefaultMarker() {
-        return LocationMarker.builder()
-                .lat(0)
-                .lng(0)
-                .address("Unknown location")
-                .category(List.of(PlaceCategory.POI))
-                .source(PlaceSource.FALLBACK_STATIC)
-                .build();
-    }
-
-    /**
-     * Convert TN Map distance matrix details response to RouteResponseDto
-     */
-    public RouteResponseDto fromDistanceMatrixDetails(DistanceMatrixDetailsResponse response, LatLng startLocation, LatLng endLocation) {
+    // Helper method to extract RouteDto from JSON route node
+    private RouteDto extractRouteDto(JsonNode routeNode) {
         try {
-            if (response == null || !response.getStatus() ||
-                    response.getData() == null || response.getData().getRouteResponse() == null) {
-                log.warn("Empty or invalid distance matrix details response from TNMap");
-                return createEmptyRouteResponse(startLocation, endLocation);
-            }
+            // Extract basic route information
+            Double distance = routeNode.path("distance").asDouble();
+            Double duration = routeNode.path("duration").asDouble();
+            String geometry = routeNode.path("geometry").asText();
 
-            RouteResponse routeResponse = response.getData().getRouteResponse();
+            // Extract segments from legs
+            List<Segment> segments = new ArrayList<>();
+            JsonNode legsArray = routeNode.path("legs");
 
-            // Check if routes are available
-            if (routeResponse.getRoutes() == null || routeResponse.getRoutes().isEmpty()) {
-                log.warn("No routes found in TNMap response");
-                return createEmptyRouteResponse(startLocation, endLocation);
-            }
-
-            // Convert ALL routes from TNMap response
-            List<RouteDto> routes = new ArrayList<>();
-
-            for (Route tnRoute : routeResponse.getRoutes()) {
-                try {
-                    RouteDto convertedRoute = convertTNRouteToRouteDto(tnRoute);
-                    if (convertedRoute != null) {
-                        routes.add(convertedRoute);
-                    }
-                } catch (Exception e) {
-                    log.warn("Skipping invalid route in response: {}", e.getMessage());
+            if (legsArray.isArray()) {
+                for (JsonNode leg : legsArray) {
+                    segments.addAll(extractSegmentsFromLeg(leg));
                 }
             }
 
-            // Build the complete response
-            return RouteResponseDto.builder()
-                    .startLocation(startLocation)
-                    .endLocation(endLocation)
-                    .routes(routes)
+            return RouteDto.builder()
+                    .distance(distance)
+                    .duration(duration)
+                    .polyline(geometry)
+                    .segments(segments)
                     .build();
 
         } catch (Exception e) {
-            log.error("Error converting TN distance matrix details response: {}", e.getMessage());
-            return createEmptyRouteResponse(startLocation, endLocation);
-        }
-    }
-
-    /**
-     * Create empty route response when conversion fails
-     */
-    private RouteResponseDto createEmptyRouteResponse(LatLng startLocation, LatLng endLocation) {
-        return RouteResponseDto.builder()
-                .startLocation(startLocation != null ? startLocation : createDefaultLatLng())
-                .endLocation(endLocation != null ? endLocation : createDefaultLatLng())
-                .routes(Collections.emptyList())
-                .build();
-    }
-
-    /**
-     * Create default LatLng when needed
-     */
-    private LatLng createDefaultLatLng() {
-        return LatLng.builder()
-                .latitude(0.0)
-                .longitude(0.0)
-                .name("")
-                .build();
-    }
-
-    /**
-     * Convert TNMap Route to our RouteDto with proper polyline handling
-     */
-    private RouteDto convertTNRouteToRouteDto(Route tnRoute) {
-        if (tnRoute == null) {
+            log.warn("Failed to extract route data: {}", e.getMessage());
             return null;
         }
-
-        // Use route geometry if available, otherwise build from steps
-        String routePolyline = tnRoute.getGeometry();
-        if (routePolyline == null || routePolyline.isEmpty()) {
-            routePolyline = buildRoutePolyline(tnRoute.getLegs());
-        }
-
-        RouteDto routeDto = RouteDto.builder()
-                .distance(tnRoute.getDistance())
-                .duration(tnRoute.getDuration())
-                .polyline(routePolyline)
-                .build();
-
-        // Convert legs to segments
-        List<Segment> segments = new ArrayList<>();
-
-        if (tnRoute.getLegs() != null) {
-            for (Leg leg : tnRoute.getLegs()) {
-                segments.addAll(convertLegToSegments(leg));
-            }
-        }
-
-        routeDto.setSegments(segments);
-        return routeDto;
     }
 
-    /**
-     * Convert TNMap Leg to segments with proper coordinate extraction
-     */
-    private List<Segment> convertLegToSegments(Leg leg) {
+    // Helper method to extract segments from a leg
+    private List<Segment> extractSegmentsFromLeg(JsonNode leg) {
         List<Segment> segments = new ArrayList<>();
 
-        if (leg == null || leg.getSteps() == null) {
+        JsonNode stepsArray = leg.path("steps");
+        if (!stepsArray.isArray()) {
             return segments;
         }
 
-        List<Step> steps = leg.getSteps();
-        for (int i = 0; i < steps.size(); i++) {
+        for (int i = 0; i < stepsArray.size(); i++) {
+            JsonNode step = stepsArray.get(i);
+
             try {
-                Segment segment = convertStepToSegment(steps.get(i), i, steps);
-                if (segment != null) {
-                    segments.add(segment);
+                // Extract basic step information
+                Double distance = step.path("distance").asDouble();
+                Double duration = step.path("duration").asDouble();
+                String geometry = step.path("geometry").asText();
+
+                // Extract start location from maneuver
+                LatLng startLocation = extractLocationFromManeuver(step.path("maneuver"));
+
+                // Extract end location from next step's maneuver or last intersection
+                LatLng endLocation = null;
+                if (i + 1 < stepsArray.size()) {
+                    // Use next step's maneuver location as end location
+                    endLocation = extractLocationFromManeuver(stepsArray.get(i + 1).path("maneuver"));
+                } else {
+                    // For last step, use last intersection
+                    endLocation = extractEndLocationFromStep(step);
                 }
+
+                Segment segment = Segment.builder()
+                        .waypointOrder(i)
+                        .distance(distance)
+                        .duration(duration)
+                        .polyline(geometry)
+                        .startLocation(startLocation)
+                        .endLocation(endLocation)
+                        .build();
+
+                segments.add(segment);
+
             } catch (Exception e) {
-                log.warn("Skipping invalid step in leg: {}", e.getMessage());
+                log.warn("Failed to extract segment from step: {}", e.getMessage());
             }
         }
 
         return segments;
     }
 
-    /**
-     * Convert TNMap Step to Segment with start/end location extraction
-     */
-    private Segment convertStepToSegment(Step step, int stepIndex, List<Step> allSteps) {
-        if (step == null) {
+    // Helper method to extract LatLng from maneuver
+    private LatLng extractLocationFromManeuver(JsonNode maneuver) {
+        if (maneuver.isMissingNode()) {
             return null;
         }
 
-        Segment segment = new Segment();
-
-        // Set basic properties
-        segment.setDistance(step.getDistance());
-        segment.setDuration(step.getDuration());
-        segment.setPolyline(step.getGeometry());
-
-        // Extract start and end locations
-        segment.setStartLocation(extractSegmentStart(step, stepIndex));
-        segment.setEndLocation(extractSegmentEnd(step, stepIndex, allSteps));
-
-        return segment;
-    }
-
-    /**
-     * Extract start location for a segment from TNMap Step
-     */
-    private LatLng extractSegmentStart(Step step, int stepIndex) {
-
-        // Priority 1: Use maneuver location (most accurate for instruction point)
-        if (step.getManeuver() != null && step.getManeuver().getLocation() != null) {
-            return createLatLng(step.getManeuver().getLocation());
+        JsonNode location = maneuver.path("location");
+        if (location.isArray() && location.size() >= 2) {
+            return LatLng.builder()
+                    .longitude(location.get(0).asDouble()) // TNMap uses [lng, lat] format
+                    .latitude(location.get(1).asDouble())
+                    .build();
         }
 
-        // Priority 2: Use first intersection location - look for entry point (in: null)
-        if (step.getIntersections() != null && !step.getIntersections().isEmpty()) {
-            // Look for intersection with in=null (entry point) first
-            for (Intersection intersection : step.getIntersections()) {
-                if (intersection.getIn() == null && intersection.getLocation() != null) {
-                    return createLatLng(intersection.getLocation());
-                }
-            }
-            // Fallback to first intersection if no entry point found
-            if (step.getIntersections().getFirst().getLocation() != null) {
-                return createLatLng(step.getIntersections().getFirst().getLocation());
-            }
-        }
-
-        // If all else fails, return null - avoid polyline decoding for performance
-        log.debug("Could not extract start location for step at index {}", stepIndex);
         return null;
     }
 
-    /**
-     * Extract end location for a segment from TNMap Step
-     */
-    private LatLng extractSegmentEnd(Step step, int stepIndex, List<Step> allSteps) {
+    // Helper method to extract end location from step (for last step)
+    private LatLng extractEndLocationFromStep(JsonNode step) {
+        // Try to get from last intersection
+        JsonNode intersections = step.path("intersections");
+        if (intersections.isArray() && !intersections.isEmpty()) {
+            JsonNode lastIntersection = intersections.get(intersections.size() - 1);
+            JsonNode location = lastIntersection.path("location");
 
-        // Priority 1: Use next step's maneuver location (most accurate)
-        if (stepIndex + 1 < allSteps.size()) {
-            Step nextStep = allSteps.get(stepIndex + 1);
-            if (nextStep.getManeuver() != null && nextStep.getManeuver().getLocation() != null) {
-                return createLatLng(nextStep.getManeuver().getLocation());
+            if (location.isArray() && location.size() >= 2) {
+                return LatLng.builder()
+                        .longitude(location.get(0).asDouble())
+                        .latitude(location.get(1).asDouble())
+                        .build();
             }
         }
 
-        // Priority 2: Use last intersection location in current step
-        if (step.getIntersections() != null && !step.getIntersections().isEmpty()) {
-            List<Intersection> intersections = step.getIntersections();
-            Intersection lastIntersection = intersections.getLast();
-            if (lastIntersection.getLocation() != null) {
-                return createLatLng(lastIntersection.getLocation());
-            }
-        }
-
-        // If all else fails, return null - avoid polyline decoding for performance
-        log.debug("Could not extract end location for step at index {}", stepIndex);
         return null;
     }
 
-    /**
-     * Helper method to create LatLng from TNMap coordinate array
-     * TNMap uses [longitude, latitude] format
-     */
-    private LatLng createLatLng(List<Double> coordinates) {
-        if (coordinates == null || coordinates.size() < 2) {
-            return null;
-        }
+    // Helper method to extract waypoints
+//    private List<LatLng> extractWaypoints(JsonNode waypointsArray) {
+//        List<LatLng> waypoints = new ArrayList<>();
+//
+//        if (!waypointsArray.isArray()) {
+//            return waypoints;
+//        }
+//
+//        for (JsonNode waypoint : waypointsArray) {
+//            try {
+//                JsonNode location = waypoint.path("location");
+//                if (location.isArray() && location.size() >= 2) {
+//                    LatLng waypointLocation = LatLng.builder()
+//                            .longitude(location.get(0).asDouble()) // TNMap uses [lng, lat]
+//                            .latitude(location.get(1).asDouble())
+//                            .build();
+//                    waypoints.add(waypointLocation);
+//                }
+//            } catch (Exception e) {
+//                log.warn("Failed to extract waypoint: {}", e.getMessage());
+//            }
+//        }
+//
+//        return waypoints;
+//    }
 
-        // TNMap coordinate format: [longitude, latitude]
-        return LatLng.builder()
-                .longitude(coordinates.getFirst())  // longitude is first
-                .latitude(coordinates.getLast())   // latitude is second
-                .name("")  // Default empty name
+    // Helper method to create default location marker
+    private LocationMarker createDefaultLocationMarker(double lat, double lon) {
+        return LocationMarker.builder()
+                .lat(lat)
+                .lng(lon)
+                .address("Location at " + lat + ", " + lon)
+                .category(List.of(PlaceCategory.POI))
+                .source(PlaceSource.FALLBACK_STATIC)
                 .build();
     }
 
-    /**
-     * Build complete route polyline from all step polylines
-     * Since TNMap may return empty route geometry, combine all step geometries
-     */
-    private String buildRoutePolyline(List<Leg> legs) {
-        if (legs == null || legs.isEmpty()) {
-            return "";
-        }
-
-        List<String> allPolylines = new ArrayList<>();
-
-        // Collect all step polylines from all legs
-        for (Leg leg : legs) {
-            if (leg.getSteps() != null) {
-                for (Step step : leg.getSteps()) {
-                    if (step.getGeometry() != null && !step.getGeometry().isEmpty()) {
-                        allPolylines.add(step.getGeometry());
-                    }
-                }
-            }
-        }
-
-        // If we have polylines to combine, use the first one as base
-        // In production, you might want to properly combine them by decoding/encoding
-        // but for now, return the first step's geometry as a fallback
-        return allPolylines.isEmpty() ? "" : allPolylines.getFirst();
+    // Helper method to create empty route response
+    private RouteResponseDto createEmptyRouteResponse(DirectionsRequest request) {
+        return RouteResponseDto.builder()
+                .startLocation(request.getOrigin())
+                .endLocation(request.getDestination())
+                .routes(new ArrayList<>())
+                .build();
     }
 }

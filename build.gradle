@@ -45,6 +45,8 @@ repositories {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 //    implementation 'io.swagger.core.v3:swagger-models:2.2.21'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
@@ -69,6 +71,11 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
     //cassandra
+//    implementation 'com.datastax.oss:java-driver-core:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-query-builder:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-mapper-runtime:4.15.0'
+//
+//    // Optional if using Spring Boot Cassandra starter (not always necessary for Scylla)
 //    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
 
     //postgres
