@@ -11,7 +11,7 @@ import jakarta.validation.constraints.*;
 /**
  * Request DTO for place search operations
  */
-@Builder
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -23,11 +23,9 @@ public class PlaceSearchRequest {
     private String query;
 
     @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code")
-    @Builder.Default
     private String language = "en";
 
     @Min(value = 1, message = "Limit must be at least 1")
     @Max(value = 5, message = "Limit cannot exceed 5")
-    @Builder.Default
     private Integer limit = 5;
 }

@@ -7,7 +7,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
-@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class SuggestedLocationsRequest {
@@ -23,6 +22,5 @@ public class SuggestedLocationsRequest {
 
     @Min(value = 1, message = "Limit must be at least 1")
     @Max(value = 5, message = "Limit cannot exceed 5")
-    @Builder.Default
     private Integer limit = 5;
 }

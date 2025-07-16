@@ -7,7 +7,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
-@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ReverseGeocodeRequest {
@@ -23,6 +22,5 @@ public class ReverseGeocodeRequest {
     private Double lon;
 
     @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code")
-    @Builder.Default
     private String language = "en";
 }
