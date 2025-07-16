@@ -14,6 +14,9 @@ variables:
   #TAG: $PROJECT_A_COMMIT_SHA
   DOCKER_DRIVER: overlay2
   TZ: "Asia/Dhaka"
+  TRIVY_NO_PROGRESS: "true" # Disables the progress bar for a cleaner log output
+  TRIVY_CACHE_DIR: ".trivycache/" # Sets the directory for caching scan data
+  TRIVY_SEVERITY: "HIGH,CRITICAL"  # Focus on HIGH and CRITICAL vulnerabilities
 
 before_script:
   - echo "Setting up environment..."
@@ -21,6 +24,7 @@ before_script:
   - date  # Check if the timezone is applied
   - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY"
   - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+
 
 build_image_dev:
   stage: build_dev
@@ -38,21 +42,18 @@ build_image_dev:
 
 trivy_scan:
   stage: security_scan
-  image: 
-    name: aquasec/trivy:latest
-    entrypoint: [""]  # Unset default entrypoint for script compatibility
-  services:
-    - docker:dind  # Required for Trivy to access Docker images
-  variables:
-    TRIVY_NO_PROGRESS: "true"  # Cleaner log output
-    TRIVY_SEVERITY: "HIGH,CRITICAL"  # Focus on HIGH and CRITICAL vulnerabilities
+  before_script:
+  - apt-get update; apt-get install curl -y; # Install curl to retrieve the latest Trivy version
+  - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
+  - echo $TRIVY_VERSION
+  - curl -L https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz | tar -zxvf - # Download and extract Trivy
   script:
     - echo "Running Trivy scan on $IMAGE_NAME:$TAG..."
-    - trivy image --clear-cache  # Clear cache to ensure fresh DB
-    - trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
-    - trivy image --exit-code 0 --no-progress --format template --template "@/contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY $IMAGE_NAME:$TAG  # Generate report
+    - ./trivy image --clear-cache  # Clear cache to ensure fresh DB
+    - ./trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
+    - ./trivy image --exit-code 0 --no-progress --format template --template "@/contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY $IMAGE_NAME:$TAG  # Generate report
     - cat gl-container-scanning-report.json
-    - trivy image --exit-code 1 --no-progress --severity CRITICAL $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
+    - ./trivy image --exit-code 1 --no-progress --severity CRITICAL $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
   cache:
     paths:
       - .trivycache/  # Cache Trivy DB for faster scans
