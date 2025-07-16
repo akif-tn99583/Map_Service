@@ -57,7 +57,7 @@ trivy_scan:
     - ./trivy image --exit-code 1 --no-progress --severity CRITICAL $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
   cache:
     paths:
-      - .trivycache/  # Cache Trivy DB for faster scans
+      - /tmp/trivycache  # Cache Trivy DB for faster scans
   artifacts:
     when: always
     reports:
@@ -66,7 +66,7 @@ trivy_scan:
     - build_image_dev  # Depends on build job
   tags:
     - rideshare
-  allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
+  allow_failure: false  # Allow pipeline to continue even if scan fails (optional)
   only:
     - dev
 
