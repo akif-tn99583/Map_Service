@@ -53,8 +53,8 @@ trivy_scan:
     - echo "Running Trivy scan on $IMAGE_NAME:$TAG..."
     - ./trivy clean --scan-cache  # Clear cache to ensure fresh DB
     - ./trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
-    - ./trivy image --exit-code 0 --no-progress --format template --template "@/contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY $IMAGE_NAME:$TAG  # Generate report
-    - ls -larth 
+    - ls -larth
+    - ./trivy image --exit-code 0 --no-progress --format template --template "@/contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY $IMAGE_NAME:$TAG  # Generate report 
 #    - cat gl-container-scanning-report.json
 #    - ./trivy image --exit-code 1 --no-progress --severity CRITICAL $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
 #  cache:
