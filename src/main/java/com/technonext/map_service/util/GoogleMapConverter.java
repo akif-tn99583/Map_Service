@@ -2,7 +2,11 @@ package com.technonext.map_service.util;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.technonext.map_service.common.constant.GoogleConstants;
 import com.technonext.map_service.exception.ServiceException;
+import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.LatLng;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteDto;
@@ -10,6 +14,7 @@ import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.dto.response.Segment;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
+import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.model.google.SimpleGeocodingResult;
 import lombok.RequiredArgsConstructor;
@@ -17,10 +22,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
-/**
- * Converter for Google Maps API responses to our DTOs
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -29,199 +32,133 @@ public class GoogleMapConverter {
     private final ObjectMapper objectMapper;
     private final AddressProcessor addressProcessor;
 
-    /**
-     * Convert geocoding response to a cleaned LocationMarker using AddressProcessor.
-     */
+    public Map<String, Object> buildPlaceSearchRequest(PlaceSearchRequest request) {
+        int limit = Math.min(Math.max(request.getLimit(), GoogleConstants.MIN_SEARCH_LIMIT), GoogleConstants.MAX_SEARCH_LIMIT);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put(GoogleConstants.PARAM_TEXT_QUERY, request.getQuery());
+        requestBody.put(GoogleConstants.PARAM_LANGUAGE_CODE, request.getLanguage());
+        requestBody.put(GoogleConstants.PARAM_MAX_RESULT_COUNT, limit);
+        return requestBody;
+    }
+
+    public Map<String, Object> buildDirectionsRequest(DirectionsRequest request) {
+        Map<String, Object> requestBody = new HashMap<>();
+
+        requestBody.put(GoogleConstants.PARAM_ORIGIN, buildLocationMap(request.getOrigin()));
+        requestBody.put(GoogleConstants.PARAM_DESTINATION, buildLocationMap(request.getDestination()));
+        requestBody.put(GoogleConstants.PARAM_TRAVEL_MODE, request.getMode().toString());
+        requestBody.put(GoogleConstants.PARAM_LANGUAGE_CODE, GoogleConstants.DEFAULT_LANGUAGE);
+        requestBody.put(GoogleConstants.PARAM_UNITS, GoogleConstants.UNITS_METRIC);
+
+        if (request.getWaypoints() != null && !request.getWaypoints().isEmpty()) {
+            List<Map<String, Object>> intermediates = request.getWaypoints().stream()
+                    .sorted(Comparator.comparing(WaypointWithOrder::getOrder))
+                    .map(waypoint -> buildLocationMap(waypoint.getStoppage()))
+                    .collect(Collectors.toList());
+            requestBody.put(GoogleConstants.PARAM_INTERMEDIATES, intermediates);
+        }
+
+        if (request.getMode() != TravelMode.WALK) {
+            requestBody.put(GoogleConstants.PARAM_ROUTING_PREFERENCE, GoogleConstants.ROUTING_PREFERENCE_TRAFFIC_AWARE);
+
+            Map<String, Object> routeModifiers = new HashMap<>();
+            routeModifiers.put(GoogleConstants.PARAM_AVOID_TOLLS, false);
+            routeModifiers.put(GoogleConstants.PARAM_AVOID_HIGHWAYS, false);
+            routeModifiers.put(GoogleConstants.PARAM_AVOID_FERRIES, false);
+            requestBody.put(GoogleConstants.PARAM_ROUTE_MODIFIERS, routeModifiers);
+        }
+
+        return requestBody;
+    }
+
     public LocationMarker fromSimpleGeocodingResponse(SimpleGeocodingResponse response) {
+        if (!isSuccessfulGeocodingResponse(response)) {
+            return createDefaultLocationMarker();
+        }
+
         try {
-            if (!isSuccessfulResponse(response) || response.results == null || response.results.isEmpty()) {
-                return createDefaultMarker();
-            }
+            List<String> addressCandidates = response.results.stream()
+                    .filter(result -> result.formatted_address != null && !result.formatted_address.isEmpty())
+                    .map(result -> result.formatted_address)
+                    .collect(Collectors.toList());
 
-            List<String> addressCandidates = new ArrayList<>();
-            List<String> allTypes = new ArrayList<>();
+            List<String> allTypes = response.results.stream()
+                    .filter(result -> result.types != null)
+                    .flatMap(result -> result.types.stream())
+                    .collect(Collectors.toList());
 
-            // Collect formatted addresses + component parts from all results
-            for (SimpleGeocodingResult result : response.results) {
-                if (result.formatted_address != null && !result.formatted_address.isEmpty()) {
-                    addressCandidates.add(result.formatted_address);
-                }
-
-                if (result.types != null) {
-                    allTypes.addAll(result.types);
-                }
-            }
-
-            // Clean and build readable address
-            String finalAddress = addressProcessor.processAddress(addressCandidates);
-
-            // Use first result's location
-            SimpleGeocodingResult primary = response.results.getFirst();
+            String processedAddress = addressProcessor.processAddress(addressCandidates);
+            SimpleGeocodingResult primaryResult = response.results.getFirst();
 
             return LocationMarker.builder()
-                    .lat(primary.geometry.location.lat)
-                    .lng(primary.geometry.location.lng)
-                    .address(finalAddress != null ? finalAddress : "Unknown location")
-                    .category(extractCategoriesFromTypes(allTypes))
+                    .lat(primaryResult.geometry.location.lat)
+                    .lng(primaryResult.geometry.location.lng)
+                    .address(processedAddress != null ? processedAddress : GoogleConstants.UNKNOWN_LOCATION)
+                    .category(mapTypesToCategories(allTypes))
                     .source(PlaceSource.GEOCODING)
                     .build();
 
         } catch (Exception e) {
-            log.error("Error converting geocoding response: {}", e.getMessage());
-            return createDefaultMarker();
+            log.error("Error converting geocoding response", e);
+            return createDefaultLocationMarker();
         }
     }
 
-    /**
-     * Parse Places API (New) Text Search response to LocationMarkers
-     */
-    public List<LocationMarker> parseNewPlacesApiToLocationMarkers(String placesApiResponse, int limit) {
+    public List<LocationMarker> parseNewPlacesApiToLocationMarkers(String response, int limit) {
         try {
-            log.debug("Parsing Places API (New) response: {}", placesApiResponse);
+            JsonNode rootNode = objectMapper.readTree(response);
+            JsonNode placesArray = rootNode.get(GoogleConstants.NODE_PLACES);
 
-            JsonNode rootNode = objectMapper.readTree(placesApiResponse);
-            List<LocationMarker> locationMarkers = new ArrayList<>();
+            if (placesArray == null || !placesArray.isArray()) {
+                return Collections.emptyList();
+            }
 
-            JsonNode placesArray = rootNode.get("places");
-            if (placesArray != null && placesArray.isArray()) {
-                int count = 0;
-                for (JsonNode placeNode : placesArray) {
-                    if (count >= limit) break;
+            List<LocationMarker> markers = new ArrayList<>();
+            int processedCount = 0;
 
-                    LocationMarker marker = createLocationMarkerFromNewPlacesApi(placeNode);
-                    if (marker != null) {
-                        locationMarkers.add(marker);
-                        count++;
-                    }
+            for (JsonNode placeNode : placesArray) {
+                if (processedCount >= limit) break;
+
+                LocationMarker marker = createLocationMarkerFromPlacesApi(placeNode);
+                if (marker != null) {
+                    markers.add(marker);
+                    processedCount++;
                 }
             }
 
-            log.debug("Successfully parsed Places API (New) response: {} location markers", locationMarkers.size());
-            return locationMarkers;
+            return markers;
 
         } catch (Exception e) {
-            log.error("Failed to parse Places API (New) response", e);
+            log.error("Failed to parse Places API response", e);
             throw new ServiceException("Failed to parse places response: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Create LocationMarker from new Places API place node
-     */
-    private LocationMarker createLocationMarkerFromNewPlacesApi(JsonNode placeNode) {
+    public RouteResponseDto parseRoutesApiToRouteResponseDto(String response) {
         try {
-            LocationMarker.LocationMarkerBuilder markerBuilder = LocationMarker.builder();
+            JsonNode rootNode = objectMapper.readTree(response);
+            JsonNode routesArray = rootNode.get(GoogleConstants.NODE_ROUTES);
 
-            // Extract place ID
-            JsonNode idNode = placeNode.get("id");
-            if (idNode != null) {
-                markerBuilder.placeId(idNode.asText());
+            if (routesArray == null || !routesArray.isArray()) {
+                return RouteResponseDto.builder().routes(Collections.emptyList()).build();
             }
 
-            // Extract display name
-            JsonNode displayNameNode = placeNode.path("displayName");
-            if (displayNameNode != null && !displayNameNode.isMissingNode()) {
-                JsonNode textNode = displayNameNode.get("text");
-                if (textNode != null) {
-                    markerBuilder.name(textNode.asText());
-                }
-            }
-
-            // Extract formatted address
-            JsonNode addressNode = placeNode.get("formattedAddress");
-            if (addressNode != null) {
-                markerBuilder.address(addressNode.asText());
-            }
-
-            // Extract location coordinates
-            JsonNode locationNode = placeNode.get("location");
-            if (locationNode != null) {
-                JsonNode latNode = locationNode.get("latitude");
-                JsonNode lngNode = locationNode.get("longitude");
-                if (latNode != null && lngNode != null) {
-                    markerBuilder.lat(latNode.asDouble());
-                    markerBuilder.lng(lngNode.asDouble());
-                }
-            }
-
-            // Extract and map place types to categories
-            JsonNode typesArray = placeNode.get("types");
-            List<PlaceCategory> categories = extractCategoriesFromNewPlacesApiTypes(typesArray);
-            markerBuilder.category(categories);
-
-            // Set source and defaults
-            markerBuilder.source(PlaceSource.SEARCH);
-
-            LocationMarker marker = markerBuilder.build();
-            if (marker.getName() == null) {
-                markerBuilder.name("Unknown Place");
-            }
-            if (marker.getAddress() == null) {
-                markerBuilder.address("Address not available");
-            }
-
-            return markerBuilder.build();
-
-        } catch (Exception e) {
-            log.warn("Error creating LocationMarker from new Places API: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Extract categories from new Places API types array
-     */
-    private List<PlaceCategory> extractCategoriesFromNewPlacesApiTypes(JsonNode typesArray) {
-        List<PlaceCategory> categories = new ArrayList<>();
-
-        if (typesArray != null && typesArray.isArray()) {
-            for (JsonNode typeNode : typesArray) {
-                String googleType = typeNode.asText();
-                PlaceCategory category = mapGoogleTypeToPlaceCategory(googleType);
-                if (category != null && !categories.contains(category)) {
-                    categories.add(category);
-                }
-            }
-        }
-
-        // Default to POI if no categories found
-        return categories.isEmpty() ? List.of(PlaceCategory.POI) : categories;
-    }
-
-    /**
-     * Parse Routes API response to RouteResponseDto
-     */
-    public RouteResponseDto parseRoutesApiToRouteResponseDto(String routesApiResponse) {
-        try {
-            log.debug("Parsing Routes API response: {}", routesApiResponse);
-
-            JsonNode rootNode = objectMapper.readTree(routesApiResponse);
-            RouteResponseDto.RouteResponseDtoBuilder responseBuilder = RouteResponseDto.builder();
             List<RouteDto> routes = new ArrayList<>();
+            RouteResponseDto.RouteResponseDtoBuilder responseBuilder = RouteResponseDto.builder();
 
-            JsonNode routesArray = rootNode.get("routes");
-            if (routesArray != null && routesArray.isArray()) {
-                for (JsonNode routeNode : routesArray) {
-                    RouteDto route = createRouteDtoFromRoutesApi(routeNode);
-                    if (route != null) {
-                        routes.add(route);
-                    }
-                }
-
-                // Extract start and end locations from first route
-                if (!routesArray.isEmpty()) {
-                    extractStartEndLocationsFromRoutesApi(routesArray.get(0), responseBuilder);
+            for (JsonNode routeNode : routesArray) {
+                RouteDto route = createRouteFromRoutesApi(routeNode);
+                if (route != null) {
+                    routes.add(route);
                 }
             }
 
-            responseBuilder.routes(routes);
+            if (!routesArray.isEmpty()) {
+                extractStartEndLocations(routesArray.get(0), responseBuilder);
+            }
 
-            RouteResponseDto response = responseBuilder.build();
-            log.debug("Successfully parsed Routes API response: {} routes with {} total segments",
-                    routes.size(),
-                    routes.stream().mapToInt(r -> r.getSegments() != null ? r.getSegments().size() : 0).sum());
-
-            return response;
+            return responseBuilder.routes(routes).build();
 
         } catch (Exception e) {
             log.error("Failed to parse Routes API response", e);
@@ -229,58 +166,111 @@ public class GoogleMapConverter {
         }
     }
 
-    /**
-     * Create RouteDto from Routes API route node
-     */
-    private RouteDto createRouteDtoFromRoutesApi(JsonNode routeNode) {
+    private Map<String, Object> buildLocationMap(LatLng coordinates) {
+        Map<String, Object> latLng = new HashMap<>();
+        latLng.put(GoogleConstants.PARAM_LATITUDE, coordinates.getLatitude());
+        latLng.put(GoogleConstants.PARAM_LONGITUDE, coordinates.getLongitude());
+
+        Map<String, Object> location = new HashMap<>();
+        location.put(GoogleConstants.PARAM_LAT_LNG, latLng);
+
+        Map<String, Object> wrapper = new HashMap<>();
+        wrapper.put(GoogleConstants.PARAM_LOCATION, location);
+
+        return wrapper;
+    }
+
+    private LocationMarker createLocationMarkerFromPlacesApi(JsonNode placeNode) {
         try {
-            RouteDto.RouteDtoBuilder routeBuilder = RouteDto.builder();
+            LocationMarker.LocationMarkerBuilder builder = LocationMarker.builder();
 
-            // Extract duration and distance
-            JsonNode durationNode = routeNode.get("duration");
-            if (durationNode != null) {
-                routeBuilder.duration(parseDurationToSeconds(durationNode.asText()));
+            JsonNode idNode = placeNode.get(GoogleConstants.NODE_ID);
+            if (idNode != null && !idNode.isNull()) {
+                builder.placeId(idNode.asText());
             }
 
-            JsonNode distanceNode = routeNode.get("distanceMeters");
-            if (distanceNode != null) {
-                routeBuilder.distance(distanceNode.asDouble());
+            JsonNode displayNameNode = placeNode.path(GoogleConstants.NODE_DISPLAY_NAME);
+            if (!displayNameNode.isMissingNode()) {
+                JsonNode textNode = displayNameNode.get(GoogleConstants.NODE_TEXT);
+                if (textNode != null && !textNode.isNull()) {
+                    builder.name(textNode.asText());
+                }
             }
 
-            // Extract polyline
-            JsonNode polylineNode = routeNode.path("polyline").get("encodedPolyline");
-            if (polylineNode != null) {
-                routeBuilder.polyline(polylineNode.asText());
+            JsonNode addressNode = placeNode.get(GoogleConstants.NODE_FORMATTED_ADDRESS);
+            if (addressNode != null && !addressNode.isNull()) {
+                builder.address(addressNode.asText());
             }
 
-            // Extract segments from legs -> steps
-            List<Segment> segments = extractSegmentsFromRoutesApi(routeNode);
-            routeBuilder.segments(segments);
+            JsonNode locationNode = placeNode.get(GoogleConstants.NODE_LOCATION);
+            if (locationNode != null) {
+                JsonNode latNode = locationNode.get(GoogleConstants.NODE_LATITUDE);
+                JsonNode lngNode = locationNode.get(GoogleConstants.NODE_LONGITUDE);
 
-            return routeBuilder.build();
+                if (latNode != null && lngNode != null && !latNode.isNull() && !lngNode.isNull()) {
+                    builder.lat(latNode.asDouble());
+                    builder.lng(lngNode.asDouble());
+                }
+            }
+
+            JsonNode typesArray = placeNode.get(GoogleConstants.NODE_TYPES);
+            List<PlaceCategory> categories = extractCategoriesFromTypesArray(typesArray);
+            builder.category(categories);
+
+            builder.source(PlaceSource.SEARCH);
+
+            LocationMarker marker = builder.build();
+            return validateAndFixLocationMarker(marker, builder);
 
         } catch (Exception e) {
-            log.warn("Error creating RouteDto from Routes API: {}", e.getMessage());
+            log.warn("Error creating LocationMarker from Places API", e);
             return null;
         }
     }
 
-    /**
-     * Extract segments from Routes API legs and steps
-     */
-    private List<Segment> extractSegmentsFromRoutesApi(JsonNode routeNode) {
-        List<Segment> segments = new ArrayList<>();
+    private RouteDto createRouteFromRoutesApi(JsonNode routeNode) {
+        try {
+            RouteDto.RouteDtoBuilder builder = RouteDto.builder();
 
-        JsonNode legsArray = routeNode.get("legs");
+            JsonNode durationNode = routeNode.get(GoogleConstants.NODE_DURATION);
+            if (durationNode != null && !durationNode.isNull()) {
+                builder.duration(parseDurationToSeconds(durationNode.asText()));
+            }
+
+            JsonNode distanceNode = routeNode.get(GoogleConstants.NODE_DISTANCE_METERS);
+            if (distanceNode != null && !distanceNode.isNull()) {
+                builder.distance(distanceNode.asDouble());
+            }
+
+            JsonNode polylineNode = routeNode.path(GoogleConstants.NODE_POLYLINE).get(GoogleConstants.NODE_ENCODED_POLYLINE);
+            if (polylineNode != null && !polylineNode.isNull()) {
+                builder.polyline(polylineNode.asText());
+            }
+
+            List<Segment> segments = extractSegmentsFromRoute(routeNode);
+            builder.segments(segments);
+
+            return builder.build();
+
+        } catch (Exception e) {
+            log.warn("Error creating RouteDto from Routes API", e);
+            return null;
+        }
+    }
+
+    private List<Segment> extractSegmentsFromRoute(JsonNode routeNode) {
+        List<Segment> segments = new ArrayList<>();
+        JsonNode legsArray = routeNode.get(GoogleConstants.NODE_LEGS);
+
         if (legsArray != null && legsArray.isArray()) {
-            int index = 0;
+            int segmentIndex = 0;
+
             for (JsonNode legNode : legsArray) {
-                JsonNode stepsArray = legNode.get("steps");
+                JsonNode stepsArray = legNode.get(GoogleConstants.NODE_STEPS);
                 if (stepsArray != null && stepsArray.isArray()) {
                     for (JsonNode stepNode : stepsArray) {
-                        Segment segment = createSegmentFromRoutesApiStep(stepNode);
+                        Segment segment = createSegmentFromStep(stepNode, segmentIndex++);
                         if (segment != null) {
-                            segment.setWaypointOrder(index++);
                             segments.add(segment);
                         }
                     }
@@ -291,244 +281,138 @@ public class GoogleMapConverter {
         return segments;
     }
 
-    /**
-     * Create Segment from Routes API step
-     */
-    private Segment createSegmentFromRoutesApiStep(JsonNode stepNode) {
+    private Segment createSegmentFromStep(JsonNode stepNode, int waypointOrder) {
         try {
-            Segment.SegmentBuilder segmentBuilder = Segment.builder();
+            Segment.SegmentBuilder builder = Segment.builder();
+            builder.waypointOrder(waypointOrder);
 
-            // Duration and distance
-            JsonNode stepDurationNode = stepNode.get("staticDuration");
-            if (stepDurationNode != null) {
-                segmentBuilder.duration(parseDurationToSeconds(stepDurationNode.asText()));
+            JsonNode durationNode = stepNode.get(GoogleConstants.NODE_STATIC_DURATION);
+            if (durationNode != null && !durationNode.isNull()) {
+                builder.duration(parseDurationToSeconds(durationNode.asText()));
             }
 
-            JsonNode stepDistanceNode = stepNode.get("distanceMeters");
-            if (stepDistanceNode != null) {
-                segmentBuilder.distance(stepDistanceNode.asDouble());
+            JsonNode distanceNode = stepNode.get(GoogleConstants.NODE_DISTANCE_METERS);
+            if (distanceNode != null && !distanceNode.isNull()) {
+                builder.distance(distanceNode.asDouble());
             }
 
-            // Start and end locations
-            JsonNode stepStartLocationNode = stepNode.path("startLocation").get("latLng");
-            if (stepStartLocationNode != null) {
-                LatLng startLocation = createLatLngFromRoutesApi(stepStartLocationNode);
-                segmentBuilder.startLocation(startLocation);
+            JsonNode startLocationNode = stepNode.path(GoogleConstants.NODE_START_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
+            if (startLocationNode != null && !startLocationNode.isMissingNode()) {
+                LatLng startLocation = createLatLngFromNode(startLocationNode);
+                if (startLocation != null) {
+                    builder.startLocation(startLocation);
+                }
             }
 
-            JsonNode stepEndLocationNode = stepNode.path("endLocation").get("latLng");
-            if (stepEndLocationNode != null) {
-                LatLng endLocation = createLatLngFromRoutesApi(stepEndLocationNode);
-                segmentBuilder.endLocation(endLocation);
+            JsonNode endLocationNode = stepNode.path(GoogleConstants.NODE_END_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
+            if (endLocationNode != null && !endLocationNode.isMissingNode()) {
+                LatLng endLocation = createLatLngFromNode(endLocationNode);
+                if (endLocation != null) {
+                    builder.endLocation(endLocation);
+                }
             }
 
-            // Polyline
-            JsonNode stepPolylineNode = stepNode.path("polyline").get("encodedPolyline");
-            if (stepPolylineNode != null) {
-                segmentBuilder.polyline(stepPolylineNode.asText());
+            JsonNode polylineNode = stepNode.path(GoogleConstants.NODE_POLYLINE).get(GoogleConstants.NODE_ENCODED_POLYLINE);
+            if (polylineNode != null && !polylineNode.isNull()) {
+                builder.polyline(polylineNode.asText());
             }
 
-            return segmentBuilder.build();
+            return builder.build();
 
         } catch (Exception e) {
-            log.warn("Error creating Segment from Routes API step: {}", e.getMessage());
+            log.warn("Error creating Segment from Routes API step", e);
             return null;
         }
     }
 
-    /**
-     * Extract start and end locations from Routes API route
-     */
-    private void extractStartEndLocationsFromRoutesApi(JsonNode routeNode, RouteResponseDto.RouteResponseDtoBuilder responseBuilder) {
-        JsonNode legsArray = routeNode.get("legs");
-        if (legsArray != null && legsArray.isArray() && !legsArray.isEmpty()) {
-            // Start location from first leg
-            JsonNode firstLeg = legsArray.get(0);
-            JsonNode startLocationNode = firstLeg.path("startLocation").get("latLng");
-            if (startLocationNode != null) {
-                LatLng startLocation = createLatLngFromRoutesApi(startLocationNode);
+    private void extractStartEndLocations(JsonNode routeNode, RouteResponseDto.RouteResponseDtoBuilder responseBuilder) {
+        JsonNode legsArray = routeNode.get(GoogleConstants.NODE_LEGS);
+        if (legsArray == null || !legsArray.isArray() || legsArray.isEmpty()) {
+            return;
+        }
+
+        JsonNode firstLeg = legsArray.get(0);
+        JsonNode startLocationNode = firstLeg.path(GoogleConstants.NODE_START_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
+        if (startLocationNode != null && !startLocationNode.isMissingNode()) {
+            LatLng startLocation = createLatLngFromNode(startLocationNode);
+            if (startLocation != null) {
                 responseBuilder.startLocation(startLocation);
             }
+        }
 
-            // End location from last leg
-            JsonNode lastLeg = legsArray.get(legsArray.size() - 1);
-            JsonNode endLocationNode = lastLeg.path("endLocation").get("latLng");
-            if (endLocationNode != null) {
-                LatLng endLocation = createLatLngFromRoutesApi(endLocationNode);
+        JsonNode lastLeg = legsArray.get(legsArray.size() - 1);
+        JsonNode endLocationNode = lastLeg.path(GoogleConstants.NODE_END_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
+        if (endLocationNode != null && !endLocationNode.isMissingNode()) {
+            LatLng endLocation = createLatLngFromNode(endLocationNode);
+            if (endLocation != null) {
                 responseBuilder.endLocation(endLocation);
             }
         }
     }
 
-    /**
-     * Create LatLng from Routes API location node
-     */
-    private LatLng createLatLngFromRoutesApi(JsonNode locationNode) {
-        return LatLng.builder()
-                .latitude(locationNode.get("latitude").asDouble())
-                .longitude(locationNode.get("longitude").asDouble())
-                .build();
-    }
-
-    // ===== LEGACY PLACES API (DEPRECATED - FOR BACKWARD COMPATIBILITY) =====
-
-    /**
-     * Parse legacy Places API response to LocationMarkers (kept for backward compatibility)
-     * @deprecated Use parseNewPlacesApiToLocationMarkers instead
-     */
-    @Deprecated
-    public List<LocationMarker> parseToLocationMarkers(String jsonString, int limit) {
+    private LatLng createLatLngFromNode(JsonNode locationNode) {
         try {
-            JsonNode root = objectMapper.readTree(jsonString);
+            JsonNode latNode = locationNode.get(GoogleConstants.NODE_LATITUDE);
+            JsonNode lngNode = locationNode.get(GoogleConstants.NODE_LONGITUDE);
 
-            if (isFailedResponse(root)) {
-                return Collections.emptyList();
+            if (latNode != null && lngNode != null && !latNode.isNull() && !lngNode.isNull()) {
+                return LatLng.builder()
+                        .latitude(latNode.asDouble())
+                        .longitude(lngNode.asDouble())
+                        .build();
             }
-
-            JsonNode results = root.get("results");
-            if (results == null || !results.isArray()) {
-                return Collections.emptyList();
-            }
-
-            List<LocationMarker> markers = new ArrayList<>();
-            int count = 0;
-
-            for (JsonNode result : results) {
-                if (count >= limit) break;
-
-                try {
-                    LocationMarker marker = createLocationMarkerFromLegacyPlacesApi(result);
-                    if (marker != null) {
-                        markers.add(marker);
-                        count++;
-                    }
-                } catch (Exception e) {
-                    log.warn("Skipping invalid result in legacy places search: {}", e.getMessage());
-                }
-            }
-
-            return markers;
-
         } catch (Exception e) {
-            log.error("Error parsing legacy places search response: {}", e.getMessage());
-            return Collections.emptyList();
-        }
-    }
-
-    /**
-     * Create LocationMarker from legacy Places API result
-     */
-    private LocationMarker createLocationMarkerFromLegacyPlacesApi(JsonNode result) {
-        try {
-            JsonNode geometry = result.get("geometry");
-            if (geometry == null) return null;
-
-            JsonNode location = geometry.get("location");
-            if (location == null) return null;
-
-            double lat = location.get("lat").asDouble();
-            double lng = location.get("lng").asDouble();
-
-            String address = result.has("formatted_address") ?
-                    result.get("formatted_address").asText() : "Unknown location";
-            String name = result.has("name") ?
-                    result.get("name").asText() : "Unknown location";
-            String placeId = result.has("place_id") ?
-                    result.get("place_id").asText() : null;
-
-            List<PlaceCategory> categories = extractCategoriesFromLegacyPlacesApiTypes(result);
-
-            return LocationMarker.builder()
-                    .lat(lat)
-                    .lng(lng)
-                    .placeId(placeId)
-                    .name(name)
-                    .address(address)
-                    .category(categories)
-                    .source(PlaceSource.SEARCH)
-                    .build();
-
-        } catch (Exception e) {
-            log.warn("Error creating LocationMarker from legacy Places API: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Extract categories from legacy Places API types
-     */
-    private List<PlaceCategory> extractCategoriesFromLegacyPlacesApiTypes(JsonNode result) {
-        Set<PlaceCategory> categories = new HashSet<>();
-
-        if (result.has("types") && result.get("types").isArray()) {
-            for (JsonNode type : result.get("types")) {
-                PlaceCategory category = mapGoogleTypeToPlaceCategory(type.asText());
-                if (category != null) {
-                    categories.add(category);
-                }
-            }
+            log.warn("Error creating LatLng from node", e);
         }
 
-        return categories.isEmpty() ? List.of(PlaceCategory.POI) : new ArrayList<>(categories);
+        return null;
     }
 
-    // ===== SHARED HELPER METHODS =====
-
-    /**
-     * Helper method to parse duration from Routes API format (e.g., "165s" to seconds as Double)
-     */
-    private Double parseDurationToSeconds(String durationStr) {
-        try {
-            return Double.parseDouble(durationStr.replace("s", ""));
-        } catch (NumberFormatException e) {
-            log.warn("Could not parse duration: {}", durationStr);
-            return 0.0;
+    private List<PlaceCategory> extractCategoriesFromTypesArray(JsonNode typesArray) {
+        if (typesArray == null || !typesArray.isArray()) {
+            return List.of(PlaceCategory.POI);
         }
+
+        List<String> types = new ArrayList<>();
+        for (JsonNode typeNode : typesArray) {
+            types.add(typeNode.asText());
+        }
+
+        return mapTypesToCategories(types);
     }
 
-    /**
-     * Extract categories from list of type strings and map to PlaceCategory enums
-     */
-    private List<PlaceCategory> extractCategoriesFromTypes(List<String> types) {
+    private List<PlaceCategory> mapTypesToCategories(List<String> types) {
         if (types == null || types.isEmpty()) {
             return List.of(PlaceCategory.POI);
         }
 
-        Set<PlaceCategory> categories = new HashSet<>();
-
-        for (String type : types) {
-            PlaceCategory category = mapGoogleTypeToPlaceCategory(type);
-            if (category != null) {
-                categories.add(category);
-            }
-        }
+        Set<PlaceCategory> categories = types.stream()
+                .map(this::mapGoogleTypeToPlaceCategory)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
 
         return categories.isEmpty() ? List.of(PlaceCategory.POI) : new ArrayList<>(categories);
     }
 
-    /**
-     * Map Google Maps type strings to PlaceCategory enum
-     */
     private PlaceCategory mapGoogleTypeToPlaceCategory(String googleType) {
-        if (googleType == null || googleType.isEmpty()) {
+        if (googleType == null || googleType.trim().isEmpty()) {
             return null;
         }
 
         String normalized = googleType.toLowerCase().trim();
 
-        // Skip generic/non-specific types
-        if (normalized.equals("political") ||
-                normalized.equals("establishment") ||
-                normalized.equals("point_of_interest") ||
-                normalized.equals("geocode")) {
-            return null;
+        // Skip generic types
+        for (String genericType : GoogleConstants.GENERIC_PLACE_TYPES) {
+            if (genericType.equals(normalized)) {
+                return null;
+            }
         }
 
         return switch (normalized) {
             case "airport" -> PlaceCategory.AIRPORT;
             case "bus_station", "train_station", "subway_station", "transit_station" -> PlaceCategory.STATION;
-            case "museum", "church", "mosque", "synagogue", "temple", "hindu_temple", "monument",
-                 "tourist_attraction", "place_of_worship" -> PlaceCategory.LANDMARK;
+            case "museum", "church", "mosque", "synagogue", "temple", "hindu_temple",
+                 "monument", "tourist_attraction", "place_of_worship" -> PlaceCategory.LANDMARK;
             case "neighborhood", "sublocality", "sublocality_level_1", "sublocality_level_2",
                  "locality" -> PlaceCategory.NEIGHBORHOOD;
             case "office", "business", "corporate_office" -> PlaceCategory.WORK;
@@ -537,37 +421,48 @@ public class GoogleMapConverter {
         };
     }
 
-    /**
-     * Check if geocoding response indicates success
-     */
-    private boolean isSuccessfulResponse(SimpleGeocodingResponse response) {
-        if (response == null || response.status == null) {
-            return false;
+    private LocationMarker validateAndFixLocationMarker(LocationMarker marker, LocationMarker.LocationMarkerBuilder builder) {
+        boolean needsRebuild = false;
+
+        if (marker.getName() == null || marker.getName().trim().isEmpty()) {
+            builder.name(GoogleConstants.UNKNOWN_PLACE);
+            needsRebuild = true;
         }
-        return "OK".equals(response.status) || "ZERO_RESULTS".equals(response.status);
+
+        if (marker.getAddress() == null || marker.getAddress().trim().isEmpty()) {
+            builder.address(GoogleConstants.ADDRESS_NOT_AVAILABLE);
+            needsRebuild = true;
+        }
+
+        return needsRebuild ? builder.build() : marker;
     }
 
-    /**
-     * Check if response indicates failure
-     */
-    private boolean isFailedResponse(JsonNode response) {
-        if (response == null || !response.has("status")) {
-            return true;
+    private Double parseDurationToSeconds(String durationStr) {
+        if (durationStr == null || durationStr.trim().isEmpty()) {
+            return 0.0;
         }
-        String status = response.get("status").asText();
-        return !("OK".equals(status) || "ZERO_RESULTS".equals(status));
+
+        try {
+            return Double.parseDouble(durationStr.replace(GoogleConstants.DURATION_SUFFIX, ""));
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 
-    /**
-     * Create default LocationMarker for fallback cases
-     */
-    private LocationMarker createDefaultMarker() {
+    private LocationMarker createDefaultLocationMarker() {
         return LocationMarker.builder()
                 .lat(0.0)
                 .lng(0.0)
-                .address("Unknown location")
+                .address(GoogleConstants.UNKNOWN_LOCATION)
                 .category(List.of(PlaceCategory.POI))
                 .source(PlaceSource.FALLBACK_STATIC)
                 .build();
+    }
+
+    private boolean isSuccessfulGeocodingResponse(SimpleGeocodingResponse response) {
+        return response != null &&
+                response.results != null &&
+                !response.results.isEmpty() &&
+                (GoogleConstants.STATUS_OK.equals(response.status) || GoogleConstants.STATUS_ZERO_RESULTS.equals(response.status));
     }
 }
