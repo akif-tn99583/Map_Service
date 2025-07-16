@@ -15,7 +15,7 @@ variables:
   DOCKER_DRIVER: overlay2
   TZ: "Asia/Dhaka"
   TRIVY_NO_PROGRESS: "true" # Disables the progress bar for a cleaner log output
-  TRIVY_CACHE_DIR: ".trivycache/" # Sets the directory for caching scan data
+  TRIVY_CACHE_DIR: "/tmp/trivycache" # Sets the directory for caching scan data
   TRIVY_SEVERITY: "HIGH,CRITICAL"  # Focus on HIGH and CRITICAL vulnerabilities
 
 before_script:
@@ -43,6 +43,7 @@ build_image_dev:
 trivy_scan:
   stage: security_scan
   before_script:
+  - mkdir -p $TRIVY_CACHE_DIR
   - apt-get update; apt-get install curl -y; # Install curl to retrieve the latest Trivy version
   - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
   - echo $TRIVY_VERSION
