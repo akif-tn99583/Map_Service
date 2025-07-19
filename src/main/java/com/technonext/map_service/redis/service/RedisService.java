@@ -25,7 +25,7 @@ public class RedisService {
             String json = objectMapper.writeValueAsString(value);  // Convert list to JSON
             redisTemplate.opsForValue().set(key, json);
         } catch (Exception e) {
-            log.error("Error storing data in Redis cache: {} for key : "+key, e.getMessage());
+            log.error("Error storing data in Redis cache: {} for key : {}", e.getMessage(), key);
         }
     }
 

@@ -53,11 +53,6 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public RouteResponseDto getDirections(DirectionsRequest request) {
-        log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
-                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
-                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
-                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
-
         return executeWithTripleFallback(
                 "Directions",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
@@ -68,7 +63,6 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
-        log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
         return localMapService.getSuggestedLocations(request);
     }
 
