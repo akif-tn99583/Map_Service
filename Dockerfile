@@ -10,7 +10,7 @@ COPY --chown=gradle:gradle . .
 RUN gradle clean build -x test --no-daemon
 
 # ---- Runtime Stage ----
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:21-jre AS runtime
 
 # Install required native libraries
 RUN apt-get update && apt-get install -y libstdc++6 && rm -rf /var/lib/apt/lists/*
