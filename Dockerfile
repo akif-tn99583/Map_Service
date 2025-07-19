@@ -22,7 +22,7 @@ RUN addgroup dravoogroup && adduser --ingroup dravoogroup --disabled-password dr
 WORKDIR /app
 
 # Copy built JAR from builder
-COPY --from=builder /app/build/libs/*.jar ./
+COPY --from=builder /app/build/libs/*.jar app.jar
 
 # Create directory for any needed volume mounts with proper permissions
 RUN mkdir -p /app/logs && chown -R dravooapp:dravoogroup /app
