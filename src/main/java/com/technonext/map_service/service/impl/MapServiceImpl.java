@@ -16,8 +16,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Service
@@ -37,7 +39,8 @@ public class MapServiceImpl implements MapService {
                 "Reverse geocode",
                 () -> localMapService.reverseGeocode(request),
                 () -> tnMapService.reverseGeocode(request),
-                () -> googleMapService.reverseGeocode(request)
+                () -> googleMapService.reverseGeocode(request),
+                Objects::nonNull // Single result validation
         );
     }
 
@@ -47,7 +50,8 @@ public class MapServiceImpl implements MapService {
                 "Geocode",
                 () -> localMapService.geocode(request),
                 () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request)
+                () -> googleMapService.geocode(request),
+                results -> results != null && results.size() >= request.getLimit()
         );
     }
 
@@ -62,7 +66,8 @@ public class MapServiceImpl implements MapService {
                 "Directions",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request)
+                () -> googleMapService.getDirections(request),
+                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );
     }
 
@@ -75,24 +80,34 @@ public class MapServiceImpl implements MapService {
     private <T> T executeWithTripleFallback(String operationName,
                                             Supplier<CompletableFuture<T>> localCall,
                                             Supplier<CompletableFuture<T>> tnMapCall,
-                                            Supplier<CompletableFuture<T>> googleMapCall) {
+                                            Supplier<CompletableFuture<T>> googleMapCall,
+                                            Function<T, Boolean> resultValidator) {
         try {
             log.info("Starting operation: {}", operationName);
 
             CompletableFuture<T> future = localCall.get()
                     .handle((result, ex) -> {
-                        if (ex == null) {
+                        if (ex == null && resultValidator.apply(result)) {
                             log.info("{} succeeded with local DB", operationName);
                             return CompletableFuture.completedFuture(result);
                         } else {
-                            log.info("{} failed with local DB, trying TN Maps", operationName);
+                            if (ex == null) {
+                                log.info("{} from local DB didn't meet requirements, trying TN Maps", operationName);
+                            } else {
+                                log.info("{} failed with local DB, trying TN Maps", operationName);
+                            }
+
                             return tnMapCall.get()
                                     .handle((tnResult, tnEx) -> {
-                                        if (tnEx == null) {
+                                        if (tnEx == null && resultValidator.apply(tnResult)) {
                                             log.info("{} succeeded with TN Maps", operationName);
                                             return CompletableFuture.completedFuture(tnResult);
                                         } else {
-                                            log.warn("{} failed with TN Maps, falling back to Google", operationName);
+                                            if (tnEx == null) {
+                                                log.warn("{} from TN Maps didn't meet requirements (insufficient results), falling back to Google", operationName);
+                                            } else {
+                                                log.warn("{} failed with TN Maps, falling back to Google", operationName);
+                                            }
                                             return googleMapCall.get();
                                         }
                                     })
