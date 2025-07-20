@@ -31,9 +31,21 @@ public class MapLocationAsyncService {
 
     public CompletableFuture<Void> writeToLocalDbAsync(List<LocationMarker> locationMarkers) {
 
-        List<MapLocations> mapLocations = getMapLocationsList(locationMarkers);
+        return CompletableFuture.runAsync(() -> {
+            try {
+                List<MapLocations> mapLocations = locationMarkers.stream()
+                        .map(MapLocationAsyncService::convertToMapLocation)
+                        .collect(Collectors.toList());
 
-        return saveLocationsAsync(mapLocations);
+                mapLocations.stream()
+                        .forEach(location -> mapLocationsRepository.save(location));
+
+                log.info("Location data saved to ScyllaDB successfully");
+            } catch (Exception e) {
+                log.error("Error saving location data to ScyllaDB", e);
+            }
+        });
+
     }
 
     @NotNull

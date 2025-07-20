@@ -13,8 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Service
@@ -31,26 +33,38 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        LocationMarker locationMarker = executeWithTripleFallback(
+        LocationMarker result = executeWithTripleFallback(
                 "Reverse geocode",
                 () -> localMapService.reverseGeocode(request),
                 () -> tnMapService.reverseGeocode(request),
-                () -> googleMapService.reverseGeocode(request)
+                () -> googleMapService.reverseGeocode(request),
+                Objects::nonNull // Single result validation
         );
-        mapLocationAsyncService.writeToLocalDbAsync(List.of(locationMarker));
-        return locationMarker;
+
+        // Cache the result if it came from external services (not local)
+        if (result != null) {
+            mapLocationAsyncService.writeToLocalDbAsync(List.of(result));
+        }
+
+        return result;
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        List<LocationMarker> locationMarkers = executeWithTripleFallback(
+        List<LocationMarker> results = executeWithTripleFallback(
                 "Geocode",
                 () -> localMapService.geocode(request),
                 () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request)
+                () -> googleMapService.geocode(request),
+                res -> res != null && res.size() >= request.getLimit()
         );
-        mapLocationAsyncService.writeToLocalDbAsync(locationMarkers);
-        return locationMarkers;
+
+        // Cache the results if they came from external services (not local)
+        if (results != null && !results.isEmpty()) {
+            mapLocationAsyncService.writeToLocalDbAsync(results);
+        }
+
+        return results;
     }
 
     @Override
@@ -64,7 +78,8 @@ public class MapServiceImpl implements MapService {
                 "Directions",
                 () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request)
+                () -> googleMapService.getDirections(request),
+                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );
     }
 
@@ -77,24 +92,34 @@ public class MapServiceImpl implements MapService {
     private <T> T executeWithTripleFallback(String operationName,
                                             Supplier<CompletableFuture<T>> localCall,
                                             Supplier<CompletableFuture<T>> tnMapCall,
-                                            Supplier<CompletableFuture<T>> googleMapCall) {
+                                            Supplier<CompletableFuture<T>> googleMapCall,
+                                            Function<T, Boolean> resultValidator) {
         try {
             log.info("Starting operation: {}", operationName);
 
             CompletableFuture<T> future = localCall.get()
                     .handle((result, ex) -> {
-                        if (ex == null) {
+                        if (ex == null && resultValidator.apply(result)) {
                             log.info("{} succeeded with local DB", operationName);
                             return CompletableFuture.completedFuture(result);
                         } else {
-                            log.info("{} failed with local DB, trying TN Maps", operationName);
+                            if (ex == null) {
+                                log.info("{} from local DB didn't meet requirements, trying TN Maps", operationName);
+                            } else {
+                                log.info("{} failed with local DB, trying TN Maps", operationName);
+                            }
+
                             return tnMapCall.get()
                                     .handle((tnResult, tnEx) -> {
-                                        if (tnEx == null) {
+                                        if (tnEx == null && resultValidator.apply(tnResult)) {
                                             log.info("{} succeeded with TN Maps", operationName);
                                             return CompletableFuture.completedFuture(tnResult);
                                         } else {
-                                            log.warn("{} failed with TN Maps, falling back to Google", operationName);
+                                            if (tnEx == null) {
+                                                log.warn("{} from TN Maps didn't meet requirements (insufficient results), falling back to Google", operationName);
+                                            } else {
+                                                log.warn("{} failed with TN Maps, falling back to Google", operationName);
+                                            }
                                             return googleMapCall.get();
                                         }
                                     })
@@ -111,6 +136,21 @@ public class MapServiceImpl implements MapService {
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
             throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+        }
+    }
+
+    private void cacheLocationData(List<LocationMarker> locationMarkers) {
+        try {
+            localMapService.saveLocationData(locationMarkers)
+                    .whenComplete((saved, ex) -> {
+                        if (ex != null) {
+                            log.warn("Failed to cache location data: {}", ex.getMessage());
+                        } else {
+                            log.debug("Successfully cached {} location markers", saved.size());
+                        }
+                    });
+        } catch (Exception e) {
+            log.warn("Error while caching location data: {}", e.getMessage());
         }
     }
 }

@@ -9,7 +9,6 @@ import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
-import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.GoogleMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +29,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     private final WebClient webClient;
     private final GoogleMapConverter googleMapConverter;
-    private final LocalMapService localMapService;
 
     @Value("${google.maps.api-key}")
     private String apiKey;
@@ -48,10 +46,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                 .bodyToMono(String.class)
                 .map(response -> googleMapConverter.parseNewPlacesApiToLocationMarkers(response, request.getLimit()))
                 .doOnSuccess(list -> log.info("Places Text Search successful: {} results", list.size()))
-                .doOnError(err -> log.error("Places Text Search failed for query: {}", request.getQuery(), err))).thenApply(locationMarkers -> {
-            saveToLocalDbAsync(locationMarkers);
-            return locationMarkers;
-        });
+                .doOnError(err -> log.error("Places Text Search failed for query: {}", request.getQuery(), err)));
     }
 
     @Override
@@ -70,10 +65,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                         .doOnSuccess(marker -> log.info("Reverse geocoding successful: {}", marker.getAddress()))
                         .doOnError(error -> log.error("Reverse geocoding failed for coordinates: {},{}",
                                 request.getLat(), request.getLon(), error))
-        ).thenApply(locationMarker -> {
-            saveToLocalDbAsync(List.of(locationMarker));
-            return locationMarker;
-        });
+        );
     }
 
     @Override
@@ -93,14 +85,6 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                 .doOnError(error -> log.error("Routes API failed for route: ({},{}) to ({},{})",
                         request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                         request.getDestination().getLatitude(), request.getDestination().getLongitude(), error)));
-    }
-
-    private void saveToLocalDbAsync(List<LocationMarker> locationMarkers) {
-        localMapService.saveLocationData(locationMarkers)
-                .exceptionally(throwable -> {
-                    log.warn("Failed to save location data to local DB", throwable);
-                    return null;
-                });
     }
 
     private <T> CompletableFuture<T> callGoogleMaps(Function<WebClient, Mono<T>> apiCall) {
