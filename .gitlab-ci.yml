@@ -12,6 +12,7 @@ gitleaks:
   script:
     - echo "Scanning for secrets in $CI_COMMIT_BRANCH branch..."
     - gitleaks detect --source=. --verbose --report-format=json --report-path=gitleaks-report.json || exit 1
+    - ls -larth
     - cat gitleaks-report.json
   artifacts:
     paths:
