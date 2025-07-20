@@ -11,7 +11,7 @@ gitleaks:
     entrypoint: [""]
   script:
     - ls -larth
-    - gitleaks -v --pretty --repo-path=.
+    - gitleaks detect --source=. --verbose --report-format=json --report-path=gitleaks-report.json
   tags:
     - rideshare
   
