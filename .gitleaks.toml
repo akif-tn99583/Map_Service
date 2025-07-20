@@ -1,3 +1,6 @@
+[extend]
+useDefault = true  # Include Gitleaks' default rules for AWS, GitHub, JWT, etc.
+
 [allowlist]
 description = "Ignore CI/CD and env files"
 paths = [
@@ -6,15 +9,27 @@ paths = [
   "gitleaks.toml"
 ]
 
-
 [[rules]]
 id = "generic-api-key"
 description = "Generic API Key"
-regex = '''(?i)(api[_-]?key|secret|token)[\"'\s:=]+[a-z0-9\-_.]{16,}'''
+regex = '''(?i)(api[_-]?key|secret|token|key|credential)[\"'\s:=]+[a-zA-Z0-9\-_.]{16,}'''
 tags = ["apikey", "custom"]
 
 [[rules]]
 id = "generic-password"
 description = "Hardcoded password"
-regex = '''(?i)(password|passwd|pwd)[\"'\s:=]+[^\s'"]{6,}'''
+regex = '''(?i)(password|passwd|pwd|credential|secret)[\"'\s:=]+[^\s'"]{8,}'''
 tags = ["password", "custom"]
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS Access Key"
+regex = '''AKIA[0-9A-Z]{16}'''
+tags = ["key", "AWS", "custom"]
+
+[[rules]]
+id = "high-entropy-secret"
+description = "High entropy string (potential secret)"
+regex = '''[a-zA-Z0-9\-_]{20,}'''
+entropy = 3.5
+tags = ["secret", "custom"]
