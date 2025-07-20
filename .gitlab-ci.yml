@@ -12,6 +12,7 @@ gitleaks:
   script:
     - ls -larth
     - gitleaks detect --source=. --verbose --report-format=json --report-path=gitleaks-report.json
+    - cat gitleaks-report.json
   tags:
     - rideshare
   
