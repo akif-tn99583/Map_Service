@@ -39,24 +39,7 @@ public class MapLocationAsyncService {
     @NotNull
     private static List<MapLocations> getMapLocationsList(List<LocationMarker> locationMarkers) {
         return locationMarkers.stream()
-                .map(marker -> MapLocations.builder()
-                        .locationId(UUID.randomUUID())
-                        .longitude(new BigDecimal(marker.getLng()).setScale(6, RoundingMode.HALF_UP))
-                        .latitude(new BigDecimal(marker.getLat()).setScale(6, RoundingMode.HALF_UP))
-                        .address(marker.getAddress())
-                        .placeId(marker.getPlaceId())
-                        .source(marker.getSource().toString())
-                        .categories(marker.getCategory().stream()
-                                .map(PlaceCategory::name)
-                                .collect(Collectors.toList()))
-                        .normalizedLatLong(
-                                new BigDecimal(marker.getLat()).setScale(6, RoundingMode.HALF_UP).toPlainString() + "_" +
-                                        new BigDecimal(marker.getLng()).setScale(6, RoundingMode.HALF_UP).toPlainString()
-                        )
-                        .createdAt(Instant.now())
-                        .updatedAt(Instant.now())
-                        .zoneId(convertToZoneId(marker.getLat(), marker.getLng()))
-                        .build())
+                .map(MapLocationAsyncService::convertToMapLocation)
                 .collect(Collectors.toList());
     }
 
@@ -75,6 +58,22 @@ public class MapLocationAsyncService {
         });
     }
 
+    private static MapLocations convertToMapLocation(LocationMarker marker) {
+        return MapLocations.builder()
+                .locationId(UUID.randomUUID())
+                .longitude(roundToSixDecimalPlaces(marker.getLng()))
+                .latitude(roundToSixDecimalPlaces(marker.getLat()))
+                .address(marker.getAddress())
+                .placeId(marker.getPlaceId())
+                .source(marker.getSource().toString())
+                .categories(convertCategories(marker))
+                .normalizedLatLong(generateNormalizedLatLong(marker))
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .zoneId(convertToZoneId(marker.getLat(), marker.getLng()))
+                .build();
+    }
+
     private static String convertToZoneId(double lat, double lng) {
         try {
             H3Core h3 = H3Core.newInstance();
@@ -83,12 +82,25 @@ public class MapLocationAsyncService {
 
             return Long.toHexString(h3Index);
 
-        } catch (H3Exception e) {
-            e.printStackTrace();
-        } catch (IOException e) {
+        } catch (H3Exception | IOException e) {
             log.error("Error converting to zone ID", e);
         }
         return null;
+    }
+
+    private static BigDecimal roundToSixDecimalPlaces(double value) {
+        return new BigDecimal(value).setScale(6, RoundingMode.HALF_UP);
+    }
+
+    private static String generateNormalizedLatLong(LocationMarker marker) {
+        return roundToSixDecimalPlaces(marker.getLat()).toPlainString() + "_" +
+                roundToSixDecimalPlaces(marker.getLng()).toPlainString();
+    }
+
+    private static List<String> convertCategories(LocationMarker marker) {
+        return marker.getCategory().stream()
+                .map(PlaceCategory::name)
+                .collect(Collectors.toList());
     }
 
 }
