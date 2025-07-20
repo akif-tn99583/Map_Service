@@ -50,7 +50,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
         return CompletableFuture.supplyAsync(() -> {
-            String normalizedLatLon = request.getLat() + "_" + request.getLon();
+            String normalizedLatLon = createNormalizedLatLon(request.getLat(), request.getLon());
             GeoCoding geo = geoCodingRepository.findByNormalizedLatLon(normalizedLatLon);
 
             if (geo == null) {
@@ -64,12 +64,13 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     @Override
     public CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarkers) {
         return CompletableFuture.supplyAsync(() -> {
+            if (locationMarkers == null || locationMarkers.isEmpty()) {
+                return List.of();
+            }
+
             List<String> normalizedKeys = locationMarkers.stream()
-                    .peek(marker -> {
-                        marker.setLat(Double.parseDouble(String.format("%.6f", marker.getLat())));
-                        marker.setLng(Double.parseDouble(String.format("%.6f", marker.getLng())));
-                    })
-                    .map(marker -> marker.getLat() + "_" + marker.getLng())
+                    .peek(this::normalizeMarkerCoordinates)
+                    .map(marker -> createNormalizedLatLon(marker.getLat(), marker.getLng()))
                     .toList();
 
             List<GeoCoding> existing = geoCodingRepository.findAllByNormalizedLatLonIn(normalizedKeys);
@@ -78,8 +79,8 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                     .collect(Collectors.toSet());
 
             List<GeoCoding> toSave = locationMarkers.stream()
-                    .map(this::geoCodingFromLocationMarker)
-                    .filter(g -> !existingKeys.contains(g.getNormalizedLatLon()))
+                    .map(this::convertToGeoCoding)
+                    .filter(geo -> !existingKeys.contains(geo.getNormalizedLatLon()))
                     .toList();
 
             return geoCodingRepository.saveAll(toSave);
@@ -94,20 +95,55 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .toList();
     }
 
-    private GeoCoding geoCodingFromLocationMarker(LocationMarker locationMarker) {
+    // Utility methods
+
+    /**
+     * Normalizes coordinates to 6 decimal places for consistency
+     */
+    private void normalizeMarkerCoordinates(LocationMarker marker) {
+        marker.setLat(roundToSixDecimals(marker.getLat()));
+        marker.setLng(roundToSixDecimals(marker.getLng()));
+    }
+
+    /**
+     * Rounds a double value to 6 decimal places
+     */
+    private double roundToSixDecimals(double value) {
+        return Math.round(value * 1_000_000.0) / 1_000_000.0;
+    }
+
+    /**
+     * Creates a normalized lat_lon string for database lookup
+     */
+    private String createNormalizedLatLon(double lat, double lon) {
+        return roundToSixDecimals(lat) + "_" + roundToSixDecimals(lon);
+    }
+
+    /**
+     * Converts LocationMarker to GeoCoding entity without saving
+     */
+    private GeoCoding convertToGeoCoding(LocationMarker locationMarker) {
         GeoCoding geoCoding = new GeoCoding();
 
         geoCoding.setPlaceId(locationMarker.getPlaceId());
         geoCoding.setName(locationMarker.getAddress());
-        geoCoding.setLatitude(Double.parseDouble(String.format("%.6f", locationMarker.getLat())));
-        geoCoding.setLongitude(Double.parseDouble(String.format("%.6f", locationMarker.getLng())));
-        geoCoding.setNormalizedLatLon(geoCoding.getLatitude() + "_" + geoCoding.getLongitude());
+        geoCoding.setLatitude(roundToSixDecimals(locationMarker.getLat()));
+        geoCoding.setLongitude(roundToSixDecimals(locationMarker.getLng()));
+        geoCoding.setNormalizedLatLon(createNormalizedLatLon(geoCoding.getLatitude(), geoCoding.getLongitude()));
         geoCoding.setH3CellIndex(h3Service.getCellIndexFromLatLon(locationMarker.getLat(), locationMarker.getLng()));
-        geoCoding.setCategory(locationMarker.getCategory().stream().map(PlaceCategory::name).toList());
-        geoCoding.setSource(locationMarker.getSource().name());
         geoCoding.setSearchScore(0);
 
-        geoCodingRepository.save(geoCoding);
+        // Handle category conversion safely
+        if (locationMarker.getCategory() != null) {
+            geoCoding.setCategory(locationMarker.getCategory().stream()
+                    .map(PlaceCategory::name)
+                    .toList());
+        }
+
+        // Handle source conversion safely
+        if (locationMarker.getSource() != null) {
+            geoCoding.setSource(locationMarker.getSource().name());
+        }
 
         return geoCoding;
     }

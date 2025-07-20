@@ -25,3 +25,10 @@ spring:
 #    port: ${SPRING_CASSANDRA_PORT:9042}
 #    keyspace-name: ${SPRING_CASSANDRA_KEYSPACE_NAME:map_service}
 #    local-datacenter: ${SPRING_CASSANDRA_LOCAL_DATACENTER:datacenter1}
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_HOST:10.70.34.58}:${SPRING_KAFKA_PORT:9092}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:trip-finder-user-group}
+      auto-offset-reset: earliest
+
