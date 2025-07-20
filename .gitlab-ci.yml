@@ -2,90 +2,13 @@ default:
   image: docker:stable-git
 
 stages:
-  - build_dev
-  - security_scan  # New stage for Trivy scanning
-  - push_dev
+- secrets-detection
 
-variables:
-  REGISTRY: "192.168.169.66/rideshare"
-  IMAGE_NAME: "$REGISTRY/map-wrapper-api"
-  #TAG: ${CI_PIPELINE_IID}
-  TAG: ${CI_COMMIT_SHORT_SHA}
-  #TAG: $PROJECT_A_COMMIT_SHA
-  DOCKER_DRIVER: overlay2
-  TZ: "Asia/Dhaka"
-  TRIVY_NO_PROGRESS: "true" # Disables the progress bar for a cleaner log output
-  TRIVY_CACHE_DIR: "trivycache/vul_db" # Sets the directory for caching scan data
-  TRIVY_SEVERITY: "HIGH,CRITICAL"  # Focus on HIGH and CRITICAL vulnerabilities
-
-before_script:
-  - echo "Setting up environment..."
-  - export TZ=$TZ  # Apply the time zone
-  - date  # Check if the timezone is applied
-  - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY"
-  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-
-
-build_image_dev:
-  stage: build_dev
+gitleaks:
+  stage: secrets-detection
+  image:
+    name: "zricethezav/gitleaks"
+    entrypoint: [""]
   script:
-    - echo "Building the Docker image..."
     - ls -larth
-    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME:$TAG .
-    - docker inspect $IMAGE_NAME:$TAG | grep -i created
-    - docker images | grep -i $TAG
-  tags:
-    - rideshare
-  
-  only:
-    - dev
-
-trivy_scan:
-  stage: security_scan
-  before_script:
-  - mkdir -p $TRIVY_CACHE_DIR
-  - command -v curl || apk add --no-cache curl
-  - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
-  - echo $TRIVY_VERSION
-  - curl -L https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz | tar -zxvf - # Download and extract Trivy
-  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-  script:
-    - export TRIVY_CACHE_DIR=$TRIVY_CACHE_DIR
-    - echo "Running Trivy scan on $IMAGE_NAME:$TAG..."
-    - ./trivy clean --scan-cache --cache-dir $TRIVY_CACHE_DIR  # Clear cache to ensure fresh DB
-    - ./trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
-    - ls -larth $TRIVY_CACHE_DIR
-    - ./trivy image --exit-code 0 --no-progress --format template --template "@contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Generate report 
-    - cat gl-container-scanning-report.json
-    - ./trivy image --exit-code 1 --no-progress --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
-  cache:
-    paths:
-      - $TRIVY_CACHE_DIR  # Cache Trivy DB for faster scans
-  artifacts:
-    expire_in: 3 days
-    when: always
-    reports:
-      container_scanning: gl-container-scanning-report.json  # Store report as artifact
-  needs:
-    - build_image_dev  # Depends on build job
-  tags:
-    - rideshare
-  allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
-  only:
-    - dev
-
-push_image_dev:
-  stage: push_dev
-  needs:
-    #- build_image_dev
-    - trivy_scan
-  script:
-    - echo "Pushing the Docker image..."
-    - docker push $IMAGE_NAME:$TAG
-    - docker inspect $IMAGE_NAME:$TAG | grep -i created
-    - docker rmi $IMAGE_NAME:$TAG
-  tags:
-    - rideshare
-  
-  only:
-    - dev
+    - gitleaks -v --pretty --repo-path . --commit-from=$CI_COMMIT_SHA --commit-to=$CI_COMMIT_BEFORE_SHA --branch=$CI_COMMIT_BRANCH
