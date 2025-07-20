@@ -2,7 +2,7 @@ default:
   image: docker:stable-git
 
 stages:
-- secrets-detection
+  - secrets-detection
 
 gitleaks:
   stage: secrets-detection
@@ -10,11 +10,17 @@ gitleaks:
     name: "zricethezav/gitleaks"
     entrypoint: [""]
   script:
-    - ls -larth
-    - gitleaks detect --source=. --verbose --report-format=json --report-path=gitleaks-report.json
+    - echo "Scanning for secrets in $CI_COMMIT_BRANCH branch..."
+    - gitleaks detect --source=. --verbose --report-format=json --report-path=gitleaks-report.json || exit 1
     - cat gitleaks-report.json
+  artifacts:
+    paths:
+      - gitleaks-report.json
+    when: always
+    expire_in: 1 week
+    
   tags:
     - rideshare
-  
   only:
     - dev
+
