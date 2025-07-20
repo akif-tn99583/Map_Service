@@ -27,6 +27,7 @@ before_script:
   - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
 
 secret-scan:
+  before_script: []
   stage: secrets-detection
   image:
     name: "zricethezav/gitleaks"
