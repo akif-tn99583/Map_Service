@@ -7,10 +7,7 @@ import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.service.GoogleMapService;
-import com.technonext.map_service.service.LocalMapService;
-import com.technonext.map_service.service.MapService;
-import com.technonext.map_service.service.TNMapService;
+import com.technonext.map_service.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,27 +25,32 @@ public class MapServiceImpl implements MapService {
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
     private final LocalMapService localMapService;
+    private final MapLocationAsyncService mapLocationAsyncService;
 
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        return executeWithTripleFallback(
+        LocationMarker locationMarker = executeWithTripleFallback(
                 "Reverse geocode",
                 () -> localMapService.reverseGeocode(request),
                 () -> tnMapService.reverseGeocode(request),
                 () -> googleMapService.reverseGeocode(request)
         );
+        mapLocationAsyncService.writeToLocalDbAsync(List.of(locationMarker));
+        return locationMarker;
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        return executeWithTripleFallback(
+        List<LocationMarker> locationMarkers = executeWithTripleFallback(
                 "Geocode",
                 () -> localMapService.geocode(request),
                 () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request)
         );
+        mapLocationAsyncService.writeToLocalDbAsync(locationMarkers);
+        return locationMarkers;
     }
 
     @Override

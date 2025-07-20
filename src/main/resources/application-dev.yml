@@ -20,8 +20,15 @@ spring:
       port: ${SPRING_REDIS_PORT:6379}
       connect-timeout: 2s
       password: ${SPRING_REDIS_PASSWORD:}
-#  cassandra:
-#    contact-points: ${SPRING_CASSANDRA_CONTACT_POINTS:localhost}
-#    port: ${SPRING_CASSANDRA_PORT:9042}
-#    keyspace-name: ${SPRING_CASSANDRA_KEYSPACE_NAME:map_service}
-#    local-datacenter: ${SPRING_CASSANDRA_LOCAL_DATACENTER:datacenter1}
+
+  cassandra:
+      contact-points: ${SPRING_CASSANDRA_HOST:localhost}
+      port: ${SPRING_CASSANDRA_PORT:9042}
+      keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
+      local-datacenter: datacenter1
+      schema-action: CREATE_IF_NOT_EXISTS
+      request:
+        timeout: 5s
+      connection:
+        connect-timeout: 10s
+        init-query-timeout: 5s
