@@ -35,24 +35,38 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        return executeWithTripleFallback(
+        LocationMarker result = executeWithTripleFallback(
                 "Reverse geocode",
                 () -> localMapService.reverseGeocode(request),
                 () -> tnMapService.reverseGeocode(request),
                 () -> googleMapService.reverseGeocode(request),
                 Objects::nonNull // Single result validation
         );
+
+        // Cache the result if it came from external services (not local)
+        if (result != null) {
+            cacheLocationData(List.of(result));
+        }
+
+        return result;
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        return executeWithTripleFallback(
+        List<LocationMarker> results = executeWithTripleFallback(
                 "Geocode",
                 () -> localMapService.geocode(request),
                 () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request),
-                results -> results != null && results.size() >= request.getLimit()
+                res -> res != null && res.size() >= request.getLimit()
         );
+
+        // Cache the results if they came from external services (not local)
+        if (results != null && !results.isEmpty()) {
+            cacheLocationData(results);
+        }
+
+        return results;
     }
 
     @Override
@@ -124,6 +138,21 @@ public class MapServiceImpl implements MapService {
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
             throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+        }
+    }
+
+    private void cacheLocationData(List<LocationMarker> locationMarkers) {
+        try {
+            localMapService.saveLocationData(locationMarkers)
+                    .whenComplete((saved, ex) -> {
+                        if (ex != null) {
+                            log.warn("Failed to cache location data: {}", ex.getMessage());
+                        } else {
+                            log.debug("Successfully cached {} location markers", saved.size());
+                        }
+                    });
+        } catch (Exception e) {
+            log.warn("Error while caching location data: {}", e.getMessage());
         }
     }
 }
