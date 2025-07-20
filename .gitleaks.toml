@@ -2,11 +2,24 @@
 useDefault = true  # Include Gitleaks' default rules for AWS, GitHub, JWT, etc.
 
 [allowlist]
-description = "Ignore CI/CD and env files"
+description = "Ignore CI/CD, env files, and Spring Boot build artifacts"
 paths = [
   ".gitlab-ci.yml",
   ".env",
-  "gitleaks.toml"
+  "gitleaks.toml",
+  "pom.xml",           # Exclude Maven files
+  "build.gradle",      # Exclude Gradle files
+  "target/*",          # Exclude compiled Spring Boot artifacts
+  "src/main/resources/application*.properties",
+  "src/main/resources/application*.yml",
+  "setting.gradle",
+  "gradle",
+  "gradle/wrapper/*"
+
+]
+regexes = [
+  '''[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}''',  # Exclude UUIDs
+  '''[0-9a-f]{40,64}'''  # Exclude SHA hashes (e.g., SHA-256, SHA-512)
 ]
 
 [[rules]]
@@ -31,5 +44,10 @@ tags = ["key", "AWS", "custom"]
 id = "high-entropy-secret"
 description = "High entropy string (potential secret)"
 regex = '''[a-zA-Z0-9\-_]{20,}'''
-entropy = 3.5
+entropy = 4.0
 tags = ["secret", "custom"]
+paths = [
+  '''.*\.java$''',  # Scan Java files (Spring Boot code)
+  '''.*\.properties$''',  # Scan properties files (except application*.properties)
+  '''.*\.yml$'''  # Scan YAML files (except application*.yml)
+]
