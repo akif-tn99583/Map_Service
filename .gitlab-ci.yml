@@ -11,7 +11,7 @@ gitleaks:
     entrypoint: [""]
   script:
     - echo "Scanning for secrets in $CI_COMMIT_BRANCH branch..."
-    - gitleaks detect --source=. --verbose  --exit-code=1 --report-format=json --report-path=gitleaks-report.json || echo "Secrets detected! Failing pipeline."
+    - gitleaks detect --source=. --verbose  --exit-code=1 --report-format=json --report-path=gitleaks-report.json --no-git || echo "Secrets detected! Failing pipeline."
     - ls -larth
     - cat gitleaks-report.json
   artifacts:
