@@ -68,15 +68,14 @@ public class MapServiceImpl implements MapService {
                     if (serviceResult != null && !serviceResult.isEmpty()) {
                         accumulated.addAll(serviceResult);
                         log.info("Accumulated {} results, total: {}", serviceResult.size(), accumulated.size());
+                        // Update request limit for next service
+                        request.setLimit(request.getLimit() - serviceResult.size());
                     }
 
                     // Check if we have enough
-                    if (accumulated.size() >= request.getLimit()) {
+                    if (request.getLimit() == 0) {
                         return new ServiceExecutionResult<>(accumulated, true); // Stop, we have enough
                     }
-
-                    // Update request limit for next service
-                    request.setLimit(request.getLimit() - accumulated.size());
 
                     return new ServiceExecutionResult<>(accumulated, false); // Continue
                 }
@@ -143,37 +142,6 @@ public class MapServiceImpl implements MapService {
     }
 
     // Simple result wrapper
-        private record ServiceExecutionResult<T>(@Getter T result, boolean shouldStop) {
+    private record ServiceExecutionResult<T>(T result, boolean shouldStop) {
     }
 }
-
-// FUTURE EXAMPLES:
-
-// Want directions with retry logic?
-// return executeWithServices(
-//     "Directions with retry",
-//     serviceCalls,
-//     (currentResult, serviceResult) -> {
-//         if (serviceResult != null && isValidRoute(serviceResult)) {
-//             if (serviceResult.getEstimatedTime() < currentResult.getEstimatedTime()) {
-//                 return new ServiceExecutionResult<>(serviceResult, false); // Better route, but keep looking
-//             }
-//         }
-//         return new ServiceExecutionResult<>(currentResult, false);
-//     }
-// );
-
-// Want reverse geocoding with confidence scoring?
-// return executeWithServices(
-//     "Reverse geocode with confidence",
-//     serviceCalls,
-//     (currentResult, serviceResult) -> {
-//         if (serviceResult != null && serviceResult.getConfidence() > 0.8) {
-//             return new ServiceExecutionResult<>(serviceResult, true); // High confidence, stop
-//         }
-//         // Keep the higher confidence result
-//         LocationMarker better = (currentResult != null && currentResult.getConfidence() > serviceResult.getConfidence())
-//             ? currentResult : serviceResult;
-//         return new ServiceExecutionResult<>(better, false); // Continue looking
-//     }
-// );
