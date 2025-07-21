@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -53,28 +54,74 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        List<LocationMarker> results = executeWithTripleFallback(
-                "Geocode",
-                () -> localMapService.geocode(request),
-                () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request),
-                res -> res != null && res.size() >= request.getLimit()
-        );
+        try {
+            log.info("Starting geocode operation with limit={}", request.getLimit());
 
-        // Cache the results if they came from external services (not local)
-        if (results != null && !results.isEmpty()) {
-            cacheLocationData(results);
+            List<LocationMarker> accumulated = new ArrayList<>();
+            int originalLimit = request.getLimit();
+
+            // Try Local DB
+            try {
+                List<LocationMarker> localResult = localMapService.geocode(request).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                if (localResult != null && localResult.size() >= originalLimit) {
+                    log.info("Geocode succeeded with local DB - got {} results", localResult.size());
+                    return localResult;
+                }
+                if (localResult != null && !localResult.isEmpty()) {
+                    accumulated.addAll(localResult);
+                    request.setLimit(originalLimit - accumulated.size());
+                    log.info("Geocode from local DB got {} results, need {} more", localResult.size(), request.getLimit());
+                }
+            } catch (Exception e) {
+                log.info("Geocode failed with local DB, trying TN Maps");
+            }
+
+            // Try TN Maps
+            if (request.getLimit() > 0) {
+                try {
+                    List<LocationMarker> tnResult = tnMapService.geocode(request).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    if (tnResult != null && !tnResult.isEmpty()) {
+                        accumulated.addAll(tnResult);
+                        log.info("Geocode from TN Maps got {} results, total now {}", tnResult.size(), accumulated.size());
+
+                        if (accumulated.size() >= originalLimit) {
+                            request.setLimit(originalLimit);
+                            return accumulated;
+                        }
+                        request.setLimit(originalLimit - accumulated.size());
+                    }
+                } catch (Exception e) {
+                    log.warn("Geocode failed with TN Maps, trying Google");
+                }
+            }
+
+            // Try Google Maps
+            if (request.getLimit() > 0) {
+                try {
+                    List<LocationMarker> googleResult = googleMapService.geocode(request).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    if (googleResult != null && !googleResult.isEmpty()) {
+                        accumulated.addAll(googleResult);
+                        log.info("Geocode from Google Maps got {} results, final total {}", googleResult.size(), accumulated.size());
+                    }
+                } catch (Exception e) {
+                    log.error("Geocode failed with Google Maps: {}", e.getMessage());
+                }
+            }
+
+            // Restore original limit
+            request.setLimit(originalLimit);
+
+            log.info("Geocode operation completed with {} total results", accumulated.size());
+            return accumulated;
+
+        } catch (Exception e) {
+            log.error("Geocode failed: {}", e.getMessage(), e);
+            throw new ServiceException("Geocode failed: " + e.getMessage(), null);
         }
-
-        return results;
     }
 
     @Override
     public RouteResponseDto getDirections(DirectionsRequest request) {
-        log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
-                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
-                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
-                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
 
         return executeWithTripleFallback(
                 "Directions",
