@@ -35,7 +35,8 @@ public class TNMapConverter {
 
             if (!root.path("status").asBoolean()) {
                 log.warn("TNMap API returned error: {}", root.path("message").asText());
-                return createDefaultLocationMarker(lat, lon);
+                throw new ServiceException("Failed to parse reverse geocode response" + root.path("message").asText());
+//                return createDefaultLocationMarker(lat, lon);
             }
 
             JsonNode data = root.path("data");

@@ -7,19 +7,17 @@ import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.service.GoogleMapService;
-import com.technonext.map_service.service.LocalMapService;
-import com.technonext.map_service.service.MapService;
-import com.technonext.map_service.service.TNMapService;
+import com.technonext.map_service.service.*;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 @Service
@@ -35,124 +33,147 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        LocationMarker result = executeWithTripleFallback(
+        return executeWithServices(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(request),
-                () -> tnMapService.reverseGeocode(request),
-                () -> googleMapService.reverseGeocode(request),
-                Objects::nonNull // Single result validation
+                List.of(
+                        () -> localMapService.reverseGeocode(request),
+                        () -> tnMapService.reverseGeocode(request),
+                        () -> googleMapService.reverseGeocode(request)
+                ),
+                // Handler for each service result
+                (currentResult, serviceResult) -> {
+                    // Simple fallback logic: first valid result wins
+                    if (serviceResult != null) {
+                        return new ServiceExecutionResult<>(serviceResult, true); // Found, stop
+                    }
+                    return new ServiceExecutionResult<>(currentResult, false); // Continue
+                }
         );
-
-        // Cache the result if it came from external services (not local)
-        if (result != null) {
-            cacheLocationData(List.of(result));
-        }
-
-        return result;
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        List<LocationMarker> results = executeWithTripleFallback(
+        return executeWithServices(
                 "Geocode",
-                () -> localMapService.geocode(request),
-                () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request),
-                res -> res != null && res.size() >= request.getLimit()
+                List.of(
+                        () -> localMapService.geocode(request),
+                        () -> tnMapService.geocode(request),
+                        () -> googleMapService.geocode(request)
+                ),
+                // Handler for each service result - ACCUMULATIVE LOGIC
+                (currentResult, serviceResult) -> {
+                    List<LocationMarker> accumulated = currentResult != null ? currentResult : new ArrayList<>();
+
+                    // Add new results if valid
+                    if (serviceResult != null && !serviceResult.isEmpty()) {
+                        accumulated.addAll(serviceResult);
+                        log.info("Accumulated {} results, total: {}", serviceResult.size(), accumulated.size());
+                    }
+
+                    // Check if we have enough
+                    if (accumulated.size() >= request.getLimit()) {
+                        return new ServiceExecutionResult<>(accumulated, true); // Stop, we have enough
+                    }
+
+                    // Update request limit for next service
+                    request.setLimit(request.getLimit() - accumulated.size());
+
+                    return new ServiceExecutionResult<>(accumulated, false); // Continue
+                }
         );
-
-        // Cache the results if they came from external services (not local)
-        if (results != null && !results.isEmpty()) {
-            cacheLocationData(results);
-        }
-
-        return results;
     }
 
     @Override
     public RouteResponseDto getDirections(DirectionsRequest request) {
-        log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
-                request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
-                request.getDestination().getLatitude(), request.getDestination().getLongitude(),
-                request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
-
-        return executeWithTripleFallback(
+        return executeWithServices(
                 "Directions",
-                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
-                () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request),
-                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
+                List.of(
+                        () -> tnMapService.getDirections(request),
+                        () -> googleMapService.getDirections(request)
+                ),
+                // Handler for each service result
+                (currentResult, serviceResult) -> {
+                    // Simple fallback logic: first valid result wins
+                    if (serviceResult != null && serviceResult.getRoutes() != null && !serviceResult.getRoutes().isEmpty()) {
+                        return new ServiceExecutionResult<>(serviceResult, true); // Found, stop
+                    }
+                    return new ServiceExecutionResult<>(currentResult, false); // Continue
+                }
         );
     }
 
     @Override
     public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
-        log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
         return localMapService.getSuggestedLocations(request);
     }
 
-    private <T> T executeWithTripleFallback(String operationName,
-                                            Supplier<CompletableFuture<T>> localCall,
-                                            Supplier<CompletableFuture<T>> tnMapCall,
-                                            Supplier<CompletableFuture<T>> googleMapCall,
-                                            Function<T, Boolean> resultValidator) {
-        try {
-            log.info("Starting operation: {}", operationName);
+    // THE ONLY GENERIC METHOD - handles all patterns
+    private <T> T executeWithServices(String operationName,
+                                      List<Supplier<CompletableFuture<T>>> serviceCalls,
+                                      BiFunction<T, T, ServiceExecutionResult<T>> resultHandler) {
 
-            CompletableFuture<T> future = localCall.get()
-                    .handle((result, ex) -> {
-                        if (ex == null && resultValidator.apply(result)) {
-                            log.info("{} succeeded with local DB", operationName);
-                            return CompletableFuture.completedFuture(result);
-                        } else {
-                            if (ex == null) {
-                                log.info("{} from local DB didn't meet requirements, trying TN Maps", operationName);
-                            } else {
-                                log.info("{} failed with local DB, trying TN Maps", operationName);
-                            }
+        T currentResult = null;
 
-                            return tnMapCall.get()
-                                    .handle((tnResult, tnEx) -> {
-                                        if (tnEx == null && resultValidator.apply(tnResult)) {
-                                            log.info("{} succeeded with TN Maps", operationName);
-                                            return CompletableFuture.completedFuture(tnResult);
-                                        } else {
-                                            if (tnEx == null) {
-                                                log.warn("{} from TN Maps didn't meet requirements (insufficient results), falling back to Google", operationName);
-                                            } else {
-                                                log.warn("{} failed with TN Maps, falling back to Google", operationName);
-                                            }
-                                            return googleMapCall.get();
-                                        }
-                                    })
-                                    .thenCompose(googleFuture -> googleFuture);
-                        }
-                    })
-                    .thenCompose(fallbackFuture -> fallbackFuture)
-                    .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        for (int i = 0; i < serviceCalls.size(); i++) {
+            try {
+                log.info("Trying {} with service {}", operationName, i + 1);
 
-            T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("{} succeeded", operationName);
-            return result;
+                T serviceResult = serviceCalls.get(i).get().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-        } catch (Exception e) {
-            log.error("{} failed: {}", operationName, e.getMessage(), e);
-            throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+                // Let the handler decide what to do with this result
+                ServiceExecutionResult<T> handlerResult = resultHandler.apply(currentResult, serviceResult);
+
+                currentResult = handlerResult.result();
+
+                if (handlerResult.shouldStop()) {
+                    log.info("{} completed successfully with service {}", operationName, i + 1);
+                    break;
+                }
+
+            } catch (Exception e) {
+                log.warn("{} failed with service {}: {}", operationName, i + 1, e.getMessage());
+            }
         }
+
+        if (currentResult == null) {
+            throw new ServiceException(operationName + " failed with all services", null);
+        }
+
+        return currentResult;
     }
 
-    private void cacheLocationData(List<LocationMarker> locationMarkers) {
-        try {
-            localMapService.saveLocationData(locationMarkers)
-                    .whenComplete((saved, ex) -> {
-                        if (ex != null) {
-                            log.warn("Failed to cache location data: {}", ex.getMessage());
-                        } else {
-                            log.debug("Successfully cached {} location markers", saved.size());
-                        }
-                    });
-        } catch (Exception e) {
-            log.warn("Error while caching location data: {}", e.getMessage());
-        }
+    // Simple result wrapper
+        private record ServiceExecutionResult<T>(@Getter T result, boolean shouldStop) {
     }
 }
+
+// FUTURE EXAMPLES:
+
+// Want directions with retry logic?
+// return executeWithServices(
+//     "Directions with retry",
+//     serviceCalls,
+//     (currentResult, serviceResult) -> {
+//         if (serviceResult != null && isValidRoute(serviceResult)) {
+//             if (serviceResult.getEstimatedTime() < currentResult.getEstimatedTime()) {
+//                 return new ServiceExecutionResult<>(serviceResult, false); // Better route, but keep looking
+//             }
+//         }
+//         return new ServiceExecutionResult<>(currentResult, false);
+//     }
+// );
+
+// Want reverse geocoding with confidence scoring?
+// return executeWithServices(
+//     "Reverse geocode with confidence",
+//     serviceCalls,
+//     (currentResult, serviceResult) -> {
+//         if (serviceResult != null && serviceResult.getConfidence() > 0.8) {
+//             return new ServiceExecutionResult<>(serviceResult, true); // High confidence, stop
+//         }
+//         // Keep the higher confidence result
+//         LocationMarker better = (currentResult != null && currentResult.getConfidence() > serviceResult.getConfidence())
+//             ? currentResult : serviceResult;
+//         return new ServiceExecutionResult<>(better, false); // Continue looking
+//     }
+// );
