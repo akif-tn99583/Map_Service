@@ -29,6 +29,9 @@ public class MapLocations {
     @PrimaryKeyColumn(name = "zone_id", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
     private String zoneId;
 
+    @PrimaryKeyColumn(name = "week_of_year", ordinal = 3, type = PrimaryKeyType.PARTITIONED)
+    private long weekOfYear;
+
     @Column("place_id")
     private String placeId;
 

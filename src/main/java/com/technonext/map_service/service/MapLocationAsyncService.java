@@ -15,7 +15,10 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.WeekFields;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -49,6 +52,13 @@ public class MapLocationAsyncService {
     }
 
     private static MapLocations convertToMapLocation(LocationMarker marker) {
+
+        Instant createdAt = Instant.now();
+
+        int weekOfYear = Math.toIntExact(WeekFields.of(Locale.getDefault())
+                .weekOfYear()
+                .getFrom(createdAt.atZone(ZoneId.systemDefault())));
+
         return MapLocations.builder()
                 .longitude(roundToSixDecimalPlaces(marker.getLng()))
                 .latitude(roundToSixDecimalPlaces(marker.getLat()))
@@ -57,9 +67,10 @@ public class MapLocationAsyncService {
                 .source(marker.getSource().toString())
                 .categories(convertCategories(marker))
                 .normalizedLatLong(generateNormalizedLatLong(marker))
-                .createdAt(Instant.now())
-                .updatedAt(Instant.now())
+                .createdAt(createdAt)
+                .updatedAt(createdAt)
                 .zoneId(convertToZoneId(marker.getLat(), marker.getLng()))
+                .weekOfYear(weekOfYear)
                 .build();
     }
 
