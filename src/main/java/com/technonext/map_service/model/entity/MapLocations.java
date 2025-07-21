@@ -16,19 +16,17 @@ import java.util.UUID;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-@Table
+@Table("maplocations")
 public class MapLocations {
 
-    @PrimaryKeyColumn(name = "location_id", ordinal = 0, type = PrimaryKeyType.PARTITIONED)
-    private UUID locationId;
     private BigDecimal longitude;
     private BigDecimal latitude;
     private String address;
 
-    @PrimaryKeyColumn(name = "created_at", ordinal = 1, type = PrimaryKeyType.CLUSTERED)
+    @PrimaryKeyColumn(name = "created_at", ordinal = 1, type = PrimaryKeyType.PARTITIONED)
     private Instant createdAt;
 
-    @Column("zone_id")
+    @PrimaryKeyColumn(name = "zone_id", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
     private String zoneId;
 
     @Column("place_id")

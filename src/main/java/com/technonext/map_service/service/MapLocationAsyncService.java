@@ -50,7 +50,6 @@ public class MapLocationAsyncService {
 
     private static MapLocations convertToMapLocation(LocationMarker marker) {
         return MapLocations.builder()
-                .locationId(UUID.randomUUID())
                 .longitude(roundToSixDecimalPlaces(marker.getLng()))
                 .latitude(roundToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())
