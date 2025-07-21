@@ -48,28 +48,6 @@ public class MapLocationAsyncService {
 
     }
 
-    @NotNull
-    private static List<MapLocations> getMapLocationsList(List<LocationMarker> locationMarkers) {
-        return locationMarkers.stream()
-                .map(MapLocationAsyncService::convertToMapLocation)
-                .collect(Collectors.toList());
-    }
-
-
-    public CompletableFuture<Void> saveLocationsAsync(List<MapLocations> mapLocations) {
-
-        return CompletableFuture.runAsync(() -> {
-            try {
-                for (MapLocations location : mapLocations) {
-                    mapLocationsRepository.save(location);
-                }
-                log.info("Location data saved to ScyllaDB successfully");
-            } catch (Exception e) {
-                log.error("Error saving location data to ScyllaDB", e);
-            }
-        });
-    }
-
     private static MapLocations convertToMapLocation(LocationMarker marker) {
         return MapLocations.builder()
                 .locationId(UUID.randomUUID())
