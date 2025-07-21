@@ -27,7 +27,6 @@ public class MapServiceImpl implements MapService {
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
     private final LocalMapService localMapService;
-    private final MapLocationAsyncService mapLocationAsyncService;
 
     private static final int TIMEOUT_SECONDS = 30;
 
@@ -43,7 +42,7 @@ public class MapServiceImpl implements MapService {
 
         // Cache the result if it came from external services (not local)
         if (result != null) {
-            mapLocationAsyncService.writeToLocalDbAsync(List.of(result));
+            localMapService.writeToLocalDbAsync(List.of(result));
         }
 
         return result;
@@ -61,7 +60,7 @@ public class MapServiceImpl implements MapService {
 
         // Cache the results if they came from external services (not local)
         if (results != null && !results.isEmpty()) {
-            mapLocationAsyncService.writeToLocalDbAsync(results);
+            localMapService.writeToLocalDbAsync(results);
         }
 
         return results;

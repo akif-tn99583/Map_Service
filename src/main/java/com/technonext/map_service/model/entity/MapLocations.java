@@ -23,16 +23,16 @@ public class MapLocations {
     private BigDecimal latitude;
     private String address;
 
-    @PrimaryKeyColumn(name = "created_at", ordinal = 1, type = PrimaryKeyType.PARTITIONED)
+    @Column("created_at")
     private Instant createdAt;
 
-    @PrimaryKeyColumn(name = "zone_id", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
-    private String zoneId;
-
-    @PrimaryKeyColumn(name = "week_of_year", ordinal = 3, type = PrimaryKeyType.PARTITIONED)
+    @PrimaryKeyColumn(name = "week_of_year", ordinal = 1, type = PrimaryKeyType.PARTITIONED)
     private long weekOfYear;
 
-    @Column("place_id")
+    @PrimaryKeyColumn(name = "h3_cell_index", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
+    private String h3CellIndex;
+
+    @PrimaryKeyColumn(name = "place_id", ordinal = 3, type = PrimaryKeyType.CLUSTERED)
     private String placeId;
 
     private String source;
@@ -44,4 +44,5 @@ public class MapLocations {
 
     @Column("updated_at")
     private Instant updatedAt;
+
 }
