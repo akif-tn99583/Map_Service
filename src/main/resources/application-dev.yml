@@ -21,6 +21,7 @@ spring:
       connect-timeout: 2s
       password: ${SPRING_REDIS_PASSWORD:}
 
+
   cassandra:
       contact-points: ${SPRING_CASSANDRA_HOST:localhost}
       port: ${SPRING_CASSANDRA_PORT:9042}
