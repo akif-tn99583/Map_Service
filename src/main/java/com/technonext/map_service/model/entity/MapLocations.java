@@ -32,7 +32,10 @@ public class MapLocations {
     @PrimaryKeyColumn(name = "h3_cell_index", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
     private String h3CellIndex;
 
-    @PrimaryKeyColumn(name = "place_id", ordinal = 3, type = PrimaryKeyType.CLUSTERED)
+    @Column("given_place_id")
+    private String givenPlaceId;
+
+    @Column("place_id")
     private String placeId;
 
     private String source;

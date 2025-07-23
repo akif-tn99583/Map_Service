@@ -15,6 +15,7 @@ import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.DateTimeUtils;
 import com.technonext.map_service.util.GeoUtils;
+import io.netty.util.internal.StringUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Limit;
@@ -28,6 +29,7 @@ import java.time.ZoneId;
 import java.time.temporal.WeekFields;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -151,7 +153,8 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .longitude(GeoUtils.convertToSixDecimalPlaces(marker.getLng()))
                 .latitude(GeoUtils.convertToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())
-                .placeId(marker.getPlaceId())
+                .placeId(StringUtil.EMPTY_STRING)
+                .givenPlaceId(Objects.nonNull(marker.getPlaceId()) ? marker.getPlaceId() : "")
                 .source(marker.getSource().toString())
                 .categories(convertCategories(marker))
                 .normalizedLatLong(GeoUtils.generateNormalizedLatLong(marker))
