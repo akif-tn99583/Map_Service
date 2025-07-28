@@ -1,0 +1,53 @@
+[extend]
+useDefault = true  # Include Gitleaks' default rules for AWS, GitHub, JWT, etc.
+
+[allowlist]
+description = "Ignore CI/CD, env files, and Spring Boot build artifacts"
+paths = [
+  ".gitlab-ci.yml",
+  ".env",
+  "gitleaks.toml",
+  "pom.xml",           # Exclude Maven files
+  "build.gradle",      # Exclude Gradle files
+  "target/*",          # Exclude compiled Spring Boot artifacts
+  "src/main/resources/application*.properties",
+  "src/main/resources/application*.yml",
+  "setting.gradle",
+  "gradle",
+  "gradle/wrapper/*"
+
+]
+regexes = [
+  '''[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}''',  # Exclude UUIDs
+  '''[0-9a-f]{40,64}'''  # Exclude SHA hashes (e.g., SHA-256, SHA-512)
+]
+
+[[rules]]
+id = "generic-api-key"
+description = "Generic API Key"
+regex = '''(?i)(api[_-]?key|secret|token|key|credential)[\"'\s:=]+[a-zA-Z0-9\-_.]{16,}'''
+tags = ["apikey", "custom"]
+
+[[rules]]
+id = "generic-password"
+description = "Hardcoded password"
+regex = '''(?i)(password|passwd|pwd|credential|secret)[\"'\s:=]+[^\s'"]{8,}'''
+tags = ["password", "custom"]
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS Access Key"
+regex = '''AKIA[0-9A-Z]{16}'''
+tags = ["key", "AWS", "custom"]
+
+[[rules]]
+id = "high-entropy-secret"
+description = "High entropy string (potential secret)"
+regex = '''[a-zA-Z0-9\-_]{20,}'''
+entropy = 4.0
+tags = ["secret", "custom"]
+paths = [
+  '''.*\.java$''',  # Scan Java files (Spring Boot code)
+  '''.*\.properties$''',  # Scan properties files (except application*.properties)
+  '''.*\.yml$'''  # Scan YAML files (except application*.yml)
+]

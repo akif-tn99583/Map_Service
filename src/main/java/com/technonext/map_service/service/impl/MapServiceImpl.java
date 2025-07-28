@@ -7,17 +7,16 @@ import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.service.GoogleMapService;
-import com.technonext.map_service.service.LocalMapService;
-import com.technonext.map_service.service.MapService;
-import com.technonext.map_service.service.TNMapService;
+import com.technonext.map_service.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Service
@@ -33,22 +32,36 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        return executeWithTripleFallback(
+        LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
-                () -> localMapService.reverseGeocode(request),
                 () -> tnMapService.reverseGeocode(request),
-                () -> googleMapService.reverseGeocode(request)
+                () -> googleMapService.reverseGeocode(request),
+                Objects::nonNull // Single result validation
         );
+
+        // Cache the result for future use
+        if (results != null) {
+            localMapService.writeToLocalDbAsync(List.of(results));
+        }
+
+        return results;
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        return executeWithTripleFallback(
+        List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
-                () -> localMapService.geocode(request),
                 () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request)
+                () -> googleMapService.geocode(request),
+                res -> res != null && res.size() >= request.getLimit()
         );
+
+        // Cache the results for future use
+        if (results != null && !results.isEmpty()) {
+            localMapService.writeToLocalDbAsync(results);
+        }
+
+        return results;
     }
 
     @Override
@@ -58,11 +71,11 @@ public class MapServiceImpl implements MapService {
                 request.getDestination().getLatitude(), request.getDestination().getLongitude(),
                 request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
 
-        return executeWithTripleFallback(
+        return executeWithDualFallback(
                 "Directions",
-                () -> CompletableFuture.failedFuture(new ServiceException("Local DB does not support routing", null)),
                 () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request)
+                () -> googleMapService.getDirections(request),
+                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );
     }
 
@@ -72,31 +85,25 @@ public class MapServiceImpl implements MapService {
         return localMapService.getSuggestedLocations(request);
     }
 
-    private <T> T executeWithTripleFallback(String operationName,
-                                            Supplier<CompletableFuture<T>> localCall,
-                                            Supplier<CompletableFuture<T>> tnMapCall,
-                                            Supplier<CompletableFuture<T>> googleMapCall) {
+    private <T> T executeWithDualFallback(String operationName,
+                                          Supplier<CompletableFuture<T>> primaryCall,
+                                          Supplier<CompletableFuture<T>> fallbackCall,
+                                          Function<T, Boolean> resultValidator) {
         try {
             log.info("Starting operation: {}", operationName);
 
-            CompletableFuture<T> future = localCall.get()
+            CompletableFuture<T> future = primaryCall.get()
                     .handle((result, ex) -> {
-                        if (ex == null) {
-                            log.info("{} succeeded with local DB", operationName);
+                        if (ex == null && resultValidator.apply(result)) {
+                            log.info("{} succeeded with primary service (TN Maps)", operationName);
                             return CompletableFuture.completedFuture(result);
                         } else {
-                            log.info("{} failed with local DB, trying TN Maps", operationName);
-                            return tnMapCall.get()
-                                    .handle((tnResult, tnEx) -> {
-                                        if (tnEx == null) {
-                                            log.info("{} succeeded with TN Maps", operationName);
-                                            return CompletableFuture.completedFuture(tnResult);
-                                        } else {
-                                            log.warn("{} failed with TN Maps, falling back to Google", operationName);
-                                            return googleMapCall.get();
-                                        }
-                                    })
-                                    .thenCompose(googleFuture -> googleFuture);
+                            if (ex == null) {
+                                log.info("{} from primary service didn't meet requirements, trying fallback service (Google Maps)", operationName);
+                            } else {
+                                log.info("{} failed with primary service, trying fallback service (Google Maps)", operationName);
+                            }
+                            return fallbackCall.get();
                         }
                     })
                     .thenCompose(fallbackFuture -> fallbackFuture)

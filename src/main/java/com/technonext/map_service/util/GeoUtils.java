@@ -1,5 +1,9 @@
 package com.technonext.map_service.util;
 
+import com.technonext.map_service.model.dto.response.LocationMarker;
+
+import java.math.BigDecimal;
+
 public class GeoUtils {
 
     private static final double EARTH_RADIUS_KM = 6371;
@@ -22,5 +26,15 @@ public class GeoUtils {
 
     public static double toRadians(double degrees) {
         return Math.toRadians(degrees);
+    }
+
+    public static BigDecimal convertToSixDecimalPlaces(double value) {
+        String valueAsString = String.format("%.6f", value);
+        return new BigDecimal(valueAsString);
+    }
+
+    public static String generateNormalizedLatLong(LocationMarker marker) {
+        return convertToSixDecimalPlaces(marker.getLat()).toPlainString() + "_" +
+                convertToSixDecimalPlaces(marker.getLng()).toPlainString();
     }
 }

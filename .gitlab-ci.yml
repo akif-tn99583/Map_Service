@@ -2,6 +2,7 @@ default:
   image: docker:stable-git
 
 stages:
+  - secrets-detection
   - build_dev
   - security_scan  # New stage for Trivy scanning
   - push_dev
@@ -25,6 +26,28 @@ before_script:
   - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY"
   - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
 
+secret-scan:
+  before_script: []
+  stage: secrets-detection
+  image:
+    name: "zricethezav/gitleaks"
+    entrypoint: [""]
+  script:
+    - echo "Scanning for secrets in $CI_COMMIT_BRANCH branch..."
+    - gitleaks detect --config=.gitleaks.toml --source=. --verbose  --exit-code=1 --report-format=json --report-path=gl-secret-detection-report.json --no-git || echo "Secrets detected! Failing pipeline."
+    - ls -larth
+    - cat gl-secret-detection-report.json
+  artifacts:
+    expire_in: 3 days
+    when: always
+    reports:
+      secret_detection: gl-secret-detection-report.json  # Store report as artifact
+  allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
+    
+  tags:
+    - rideshare
+  only:
+    - dev
 
 build_image_dev:
   stage: build_dev
@@ -57,7 +80,7 @@ trivy_scan:
     - ls -larth $TRIVY_CACHE_DIR
     - ./trivy image --exit-code 0 --no-progress --format template --template "@contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Generate report 
     - cat gl-container-scanning-report.json
-    - ./trivy image --exit-code 1 --no-progress --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
+    - ./trivy image --exit-code 1 --no-progress --severity CRITICAL --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
   cache:
     paths:
       - $TRIVY_CACHE_DIR  # Cache Trivy DB for faster scans

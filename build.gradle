@@ -84,6 +84,7 @@ dependencies {
 
     implementation 'com.uber:h3:4.1.1'
 
+    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
 }
 
 tasks.named('test') {
