@@ -28,7 +28,7 @@ public class TNMapServiceImpl implements TNMapService {
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
-        return callSdk(callback -> sdk.reversegeocode(request.getLat(), request.getLon(), callback))
+        return callSdk(callback -> sdk.reversegeocode(request.getLat(), request.getLon(),request.getLanguage(), callback))
                 .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson((String) jsonResponse, request.getLat(), request.getLon()));
     }
 
