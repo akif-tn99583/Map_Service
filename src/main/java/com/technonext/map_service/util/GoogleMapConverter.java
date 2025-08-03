@@ -39,7 +39,24 @@ public class GoogleMapConverter {
         requestBody.put(GoogleConstants.PARAM_TEXT_QUERY, request.getQuery());
         requestBody.put(GoogleConstants.PARAM_LANGUAGE_CODE, request.getLanguage());
         requestBody.put(GoogleConstants.PARAM_MAX_RESULT_COUNT, limit);
+        requestBody.put(GoogleConstants.PARAM_REGION_CODE, GoogleConstants.REGION_CODE);
+
         return requestBody;
+    }
+
+    private Map<String, Object> buildLocationBias(Double latitude, Double longitude) {
+        Map<String, Object> center = new HashMap<>();
+        center.put(GoogleConstants.PARAM_LATITUDE, latitude);
+        center.put(GoogleConstants.PARAM_LONGITUDE, longitude);
+
+        Map<String, Object> circle = new HashMap<>();
+        circle.put(GoogleConstants.PARAM_CENTER, center);
+        circle.put(GoogleConstants.PARAM_RADIUS, GoogleConstants.LARGE_METRO_RADIUS);
+
+        Map<String, Object> locationBias = new HashMap<>();
+        locationBias.put(GoogleConstants.PARAM_CIRCLE, circle);
+
+        return locationBias;
     }
 
     public Map<String, Object> buildDirectionsRequest(DirectionsRequest request) {
@@ -461,8 +478,8 @@ public class GoogleMapConverter {
 
     private boolean isSuccessfulGeocodingResponse(SimpleGeocodingResponse response) {
         return response != null &&
-                response.results != null &&
-                !response.results.isEmpty() &&
-                (GoogleConstants.STATUS_OK.equals(response.status) || GoogleConstants.STATUS_ZERO_RESULTS.equals(response.status));
+               response.results != null &&
+               !response.results.isEmpty() &&
+               (GoogleConstants.STATUS_OK.equals(response.status) || GoogleConstants.STATUS_ZERO_RESULTS.equals(response.status));
     }
 }
