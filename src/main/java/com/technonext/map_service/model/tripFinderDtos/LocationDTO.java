@@ -10,6 +10,9 @@ import lombok.*;
 @EqualsAndHashCode(callSuper = true)
 public class LocationDTO extends LatLng {
 
+    @JsonProperty("place_id")
+    private String placeId;
+
     @JsonProperty("address")
     private String address;
 

@@ -1,4 +1,4 @@
-package com.technonext.map_service.listener;
+package com.technonext.map_service.consumer;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,7 +19,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class KafkaMessageListener {
+public class TripFinderKafkaConsumer {
 
     private final ObjectMapper objectMapper;
     private final LocalMapService localMapService;
@@ -39,6 +39,7 @@ public class KafkaMessageListener {
 
     private LocationMarker convertToLocationMarker(LocationDTO locationDTO) {
         return LocationMarker.builder()
+                .placeId(locationDTO.getPlaceId())
                 .lat(locationDTO.getLat())
                 .lng(locationDTO.getLng())
                 .name(locationDTO.getAddress())

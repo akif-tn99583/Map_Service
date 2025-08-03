@@ -43,6 +43,9 @@ public class TripSearchRequestDTO {
     @JsonProperty("trip_details")
     private TripDetails tripDetails;
 
+    @JsonProperty("city")
+    private CityResponseDTO city;
+
 
     @Data
     @AllArgsConstructor
@@ -55,6 +58,12 @@ public class TripSearchRequestDTO {
         @JsonProperty("pickup_time")
         private Instant pickupTime;
 
+        @JsonProperty("trip_type")
+        private TripType tripType;
+
+        @JsonProperty("suggested_service_id")
+        private String suggestedServiceId;
+
         @JsonProperty("service_type_id")
         private Long serviceTypeId;
 
@@ -62,7 +71,7 @@ public class TripSearchRequestDTO {
         private ServiceType serviceType;
 
         @JsonProperty("service_category")
-        private ServiceCategory  serviceCategory;
+        private ServiceCategory serviceCategory;
 
         @JsonProperty("schedule_type")
         private ScheduleType scheduleType;
