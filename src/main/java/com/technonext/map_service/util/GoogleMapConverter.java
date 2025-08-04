@@ -39,7 +39,25 @@ public class GoogleMapConverter {
         requestBody.put(GoogleConstants.PARAM_TEXT_QUERY, request.getQuery());
         requestBody.put(GoogleConstants.PARAM_LANGUAGE_CODE, request.getLanguage());
         requestBody.put(GoogleConstants.PARAM_MAX_RESULT_COUNT, limit);
+        requestBody.put(GoogleConstants.PARAM_REGION_CODE, GoogleConstants.REGION_CODE);
+        requestBody.put(GoogleConstants.PARAM_LOCATION_BIAS,buildLocationBias(request.getLat(), request.getLon()));
+
         return requestBody;
+    }
+
+    private Map<String, Object> buildLocationBias(Double latitude, Double longitude) {
+        Map<String, Object> center = new HashMap<>();
+        center.put(GoogleConstants.PARAM_LATITUDE, latitude);
+        center.put(GoogleConstants.PARAM_LONGITUDE, longitude);
+
+        Map<String, Object> circle = new HashMap<>();
+        circle.put(GoogleConstants.PARAM_CENTER, center);
+        circle.put(GoogleConstants.PARAM_RADIUS, GoogleConstants.LARGE_METRO_RADIUS);
+
+        Map<String, Object> locationBias = new HashMap<>();
+        locationBias.put(GoogleConstants.PARAM_CIRCLE, circle);
+
+        return locationBias;
     }
 
     public Map<String, Object> buildDirectionsRequest(DirectionsRequest request) {
