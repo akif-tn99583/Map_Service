@@ -2,6 +2,18 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.4.5'
     id 'io.spring.dependency-management' version '1.1.7'
+    id "org.sonarqube" version "6.2.0.5505"
+}
+
+sonar {
+  properties {
+    property "sonar.projectKey", "ride-share-map-wrapper-api"
+    property "sonar.projectName", "ride-share-map-wrapper-api"
+    property "sonar.qualitygate.wait", true
+    property "sonar.token", System.getenv("SONAR_TOKEN")
+    property "sonar.host.url", System.getenv("SONAR_HOST_URL")
+    property "sonar.java.binaries", "build/classes/java/main"
+  }
 }
 
 group = 'com.technonext'
