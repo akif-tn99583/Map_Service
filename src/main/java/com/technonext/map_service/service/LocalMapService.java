@@ -14,5 +14,5 @@ public interface LocalMapService {
     CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request);
     CompletableFuture<List<GeoCoding>> saveLocationData(List<LocationMarker> locationMarker);
     List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request);
-    CompletableFuture<Void> writeToLocalDbAsync(List<LocationMarker> locationMarkers);
+    void writeToLocalDbAsync(List<LocationMarker> locationMarkers);
 }

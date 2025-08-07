@@ -22,13 +22,8 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.temporal.WeekFields;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -126,16 +121,14 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     }
 
     @Override
-    public CompletableFuture<Void> writeToLocalDbAsync(List<LocationMarker> locationMarkers) {
-
-        return CompletableFuture.runAsync(() -> {
+    public void writeToLocalDbAsync(List<LocationMarker> locationMarkers) {
+        CompletableFuture.runAsync(() -> {
             try {
                 List<MapLocations> mapLocations = locationMarkers.stream()
                         .map(this::convertToMapLocation)
-                        .collect(Collectors.toList());
+                        .toList();
 
-                mapLocations.stream()
-                        .forEach(location -> mapLocationsRepository.save(location));
+                mapLocationsRepository.saveAll(mapLocations);
 
                 log.info("Location data saved to ScyllaDB successfully");
             } catch (Exception e) {
