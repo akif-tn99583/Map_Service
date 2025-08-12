@@ -1,0 +1,106 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.4.5'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id "org.sonarqube" version "6.2.0.5505"
+}
+
+sonar {
+  properties {
+    property "sonar.projectKey", "ride-share-map-wrapper-api"
+    property "sonar.projectName", "ride-share-map-wrapper-api"
+    property "sonar.qualitygate.wait", true
+    property "sonar.token", System.getenv("SONAR_TOKEN")
+    property "sonar.host.url", System.getenv("SONAR_HOST_URL")
+    property "sonar.java.binaries", "build/classes/java/main"
+  }
+}
+
+group = 'com.technonext'
+version = '0.0.1'
+description = 'Map Wrapper Service'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+springBoot {
+    buildInfo {
+        properties {
+            additional = [
+                    'description': project.description ?: 'Spring Boot Application'
+            ]
+        }
+    }
+}
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+
+    maven {
+        url='https://maven.google.com'
+    }
+    // Also add the general Google repository which contains some Firebase dependencies
+    maven {
+        url='https://dl.google.com/dl/android/maven2/'
+    }
+
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+//    implementation 'io.swagger.core.v3:swagger-models:2.2.21'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
+//    implementation 'com.google.firebase:firebase-admin:10.0.0'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
+
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation 'com.google.code.gson:gson:2.10.1'
+
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+    implementation 'com.google.maps:google-maps-services:2.2.0'
+
+    // Kafka
+    implementation 'org.springframework.kafka:spring-kafka'
+
+    // Redis
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    //cassandra
+//    implementation 'com.datastax.oss:java-driver-core:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-query-builder:4.15.0'
+//    implementation 'com.datastax.oss:java-driver-mapper-runtime:4.15.0'
+//
+//    // Optional if using Spring Boot Cassandra starter (not always necessary for Scylla)
+//    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
+
+    //postgres
+    runtimeOnly 'org.postgresql:postgresql'
+
+    implementation 'com.uber:h3:4.1.1'
+
+    implementation 'org.springframework.boot:spring-boot-starter-data-cassandra'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

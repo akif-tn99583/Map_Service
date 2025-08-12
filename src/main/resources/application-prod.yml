@@ -1,0 +1,36 @@
+tn-maps:
+  api-key: ${TN_MAPS_API_KEY:YxyS2xk0ZFXXxp-s_HhQcX4Q9aKiVN0I1pZvd7MASHtftJP6RpV2e12JSHVwTkzzCMFmOVujybq6Io7jVEzu6Q}
+  package-name: ${TN_MAPS_PACKAGE_NAME:com.ridesharing.app}
+
+google:
+  maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  datasource:
+    username: ${SPRING_POSTGRES_USERNAME:postgres}
+    password: ${SPRING_POSTGRES_PASSWORD:123456}
+    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:userservice}
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      connect-timeout: 2s
+      password: ${SPRING_REDIS_PASSWORD:}
+
+  cassandra:
+    contact-points: ${SPRING_CASSANDRA_HOST:localhost}
+    port: ${SPRING_CASSANDRA_PORT:9042}
+    username: ${SPRING_CASSANDRA_USERNAME:}
+    password: ${SPRING_CASSANDRA_PASSWORD:}
+    keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
+    local-datacenter: datacenter1
+    schema-action: CREATE_IF_NOT_EXISTS
+    request:
+      timeout: 5s
+    connection:
+      connect-timeout: 10s
+      init-query-timeout: 5s

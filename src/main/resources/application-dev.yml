@@ -1,0 +1,47 @@
+tn-maps:
+  api-key: ${TN_MAPS_API_KEY:dJ260e-TnSI_JffTSoLZK-ob6Z5mV1Zmuv1kPM8MMxLw2zEK1dUAEtTLQCkMmNAeE5tSc_WBhKofNHxJTIotyg}
+  package-name: ${TN_MAPS_PACKAGE_NAME:com.technonext.mapservice}
+
+google:
+  maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  datasource:
+    username: ${SPRING_POSTGRES_USERNAME:postgres}
+    password: ${SPRING_POSTGRES_PASSWORD:123456}
+    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:postgres}
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${SPRING_REDIS_PORT:6379}
+      connect-timeout: 2s
+      password: ${SPRING_REDIS_PASSWORD:}
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_HOST:10.70.34.58}:${SPRING_KAFKA_PORT:9092}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:trip-finder-user-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+    properties:
+            spring.json.trusted.packages: "*"
+
+
+  cassandra:
+      contact-points: ${SPRING_CASSANDRA_HOST:localhost}
+      port: ${SPRING_CASSANDRA_PORT:9042}
+      username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
+      password: ${SPRING_CASSANDRA_PASSWORD:password}
+      keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
+      local-datacenter: datacenter1
+      schema-action: CREATE_IF_NOT_EXISTS
+      request:
+        timeout: 5s
+      connection:
+        connect-timeout: 10s
+        init-query-timeout: 5s
