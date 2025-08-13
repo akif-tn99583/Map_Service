@@ -21,6 +21,16 @@ spring:
       connect-timeout: 2s
       password: ${SPRING_REDIS_PASSWORD:}
 
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_HOST:10.70.34.58}:${SPRING_KAFKA_PORT:9092}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:trip-finder-user-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+    properties:
+      spring.json.trusted.packages: "*"
+
   cassandra:
     contact-points: ${SPRING_CASSANDRA_HOST:localhost}
     port: ${SPRING_CASSANDRA_PORT:9042}
