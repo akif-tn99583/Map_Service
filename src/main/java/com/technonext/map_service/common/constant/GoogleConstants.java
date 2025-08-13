@@ -99,4 +99,22 @@ public final class GoogleConstants {
     public static final String[] GENERIC_PLACE_TYPES = {
             "political", "establishment", "point_of_interest", "geocode"
     };
+
+    // Region code for Bangladesh
+    public static final String REGION_CODE = "BD";
+
+    // Parameters for location biasing
+    public static final String PARAM_REGION_CODE = "regionCode";
+    public static final String PARAM_LOCATION_BIAS = "locationBias";
+    public static final String PARAM_CIRCLE = "circle";
+    public static final String PARAM_CENTER = "center";
+    public static final String PARAM_RADIUS = "radius";
+
+    // Radius presets for different area types
+    public static final double NEIGHBORHOOD_RADIUS = 2000.0;    // 2km
+    public static final double CITY_CENTER_RADIUS = 5000.0;     // 5km
+    public static final double SMALL_CITY_RADIUS = 15000.0;     // 15km
+    public static final double MEDIUM_CITY_RADIUS = 25000.0;    // 25km
+    public static final double LARGE_METRO_RADIUS = 35000.0;    // 35km
+    public static final double GOOGLE_MAX_LIMIT = 50000.0;    // 35km
 }
