@@ -13,11 +13,11 @@ import lombok.ToString;
 public class LatLng {
 
     @Schema(description = "Latitude", example = "23.780573")
-    @JsonProperty("lat")
+    @JsonProperty("latitude")
     private double lat;
 
     @Schema(description = "Longitude", example = "90.279239")
-    @JsonProperty("lng")
+    @JsonProperty("longitude")
     private double lng;
 
 }
