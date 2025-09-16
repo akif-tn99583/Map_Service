@@ -2,15 +2,19 @@ default:
   image: docker:stable-git
 
 stages:
-  - secrets-detection
+  - secrets_detection
   - sonarcube_scan
   - build_dev
-  - security_scan  # New stage for Trivy scanning
+  - security_scan
   - push_dev
+  - build_stage
+  - push_stage
 
 variables:
-  REGISTRY: "192.168.169.66/rideshare"
-  IMAGE_NAME: "$REGISTRY/map-wrapper-api"
+  REGISTRY_DEV: "192.168.169.66/rideshare"
+  REGISTRY_STAGE: "registry.tnsl.rideshare/rideshare"
+  IMAGE_NAME_DEV: "$REGISTRY_DEV/map-wrapper-api"
+  IMAGE_NAME_STAGE: "$REGISTRY_STAGE/map-wrapper-api"
   #TAG: ${CI_PIPELINE_IID}
   TAG: ${CI_COMMIT_SHORT_SHA}
   #TAG: $PROJECT_A_COMMIT_SHA
@@ -20,16 +24,9 @@ variables:
   TRIVY_CACHE_DIR: "trivycache/vul_db" # Sets the directory for caching scan data
   TRIVY_SEVERITY: "HIGH,CRITICAL"  # Focus on HIGH and CRITICAL vulnerabilities
 
-before_script:
-  - echo "Setting up environment..."
-  - export TZ=$TZ  # Apply the time zone
-  - date  # Check if the timezone is applied
-  - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY"
-  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-
 secret-scan:
   before_script: []
-  stage: secrets-detection
+  stage: secrets_detection
   image:
     name: "zricethezav/gitleaks"
     entrypoint: [""]
@@ -49,7 +46,6 @@ secret-scan:
     - rideshare
   only:
     - dev
-
 sonarcube_analayis:
   before_script: []
   stage: sonarcube_scan
@@ -57,6 +53,8 @@ sonarcube_analayis:
   variables:
     SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
     GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+    CI_JOB_USER: "muntakim.idrak"
+    CI_JOB_TOKEN: "tnglpat-WZz8xY4VrCzve5JXVsmV"
     
   cache:
     policy: pull-push
@@ -77,15 +75,20 @@ sonarcube_analayis:
 
 build_image_dev:
   stage: build_dev
+  before_script:
+  - echo "Setting up environment..."
+  - export TZ=$TZ  # Apply the time zone
+  - date  # Check if the timezone is applied
+  - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY_DEV"
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY_DEV
   script:
     - echo "Building the Docker image..."
     - ls -larth
-    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME:$TAG .
-    - docker inspect $IMAGE_NAME:$TAG | grep -i created
+    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME_DEV:$TAG .
+    - docker inspect $IMAGE_NAME_DEV:$TAG | grep -i created
     - docker images | grep -i $TAG
   tags:
     - rideshare
-  
   only:
     - dev
 
@@ -97,16 +100,16 @@ trivy_scan:
   - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
   - echo $TRIVY_VERSION
   - curl -L https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz | tar -zxvf - # Download and extract Trivy
-  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY_DEV
   script:
     - export TRIVY_CACHE_DIR=$TRIVY_CACHE_DIR
-    - echo "Running Trivy scan on $IMAGE_NAME:$TAG..."
+    - echo "Running Trivy scan on $IMAGE_NAME_DEV:$TAG..."
     - ./trivy clean --scan-cache --cache-dir $TRIVY_CACHE_DIR  # Clear cache to ensure fresh DB
     - ./trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
     - ls -larth $TRIVY_CACHE_DIR
-    - ./trivy image --exit-code 0 --no-progress --format template --template "@contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Generate report 
+    - ./trivy image --exit-code 0 --no-progress --format template --template "@contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME_DEV:$TAG  # Generate report 
     - cat gl-container-scanning-report.json
-    - ./trivy image --exit-code 1 --no-progress --severity CRITICAL --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME:$TAG  # Fail on CRITICAL vulnerabilities
+    - ./trivy image --exit-code 1 --no-progress --severity $TRIVY_SEVERITY --cache-dir CRITICAL $IMAGE_NAME_DEV:$TAG  # Fail on CRITICAL vulnerabilities
   cache:
     paths:
       - $TRIVY_CACHE_DIR  # Cache Trivy DB for faster scans
@@ -122,19 +125,63 @@ trivy_scan:
   allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
   only:
     - dev
-
 push_image_dev:
   stage: push_dev
+  before_script:
+  - echo "Setting up environment..."
+  - export TZ=$TZ  # Apply the time zone
+  - date  # Check if the timezone is applied
+  - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY_DEV"
+  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY_DEV
   needs:
-    #- build_image_dev
     - trivy_scan
   script:
     - echo "Pushing the Docker image..."
-    - docker push $IMAGE_NAME:$TAG
-    - docker inspect $IMAGE_NAME:$TAG | grep -i created
-    - docker rmi $IMAGE_NAME:$TAG
+    - docker push $IMAGE_NAME_DEV:$TAG
+    - docker inspect $IMAGE_NAME_DEV:$TAG | grep -i created
+    - docker rmi $IMAGE_NAME_DEV:$TAG
   tags:
     - rideshare
-  
   only:
     - dev
+
+# Staging Environment
+
+build_image_stage:
+  stage: build_stage
+  before_script:
+  - echo "Setting up environment..."
+  - export TZ=$TZ  # Apply the time zone
+  - date  # Check if the timezone is applied
+  - echo "$CI_REG_STAGE_USER and $CI_REG_STAGE_PASSWORD $REGISTRY"
+  - docker login -u $CI_REG_STAGE_USER -p $CI_REG_STAGE_PASSWORD $REGISTRY_STAGE
+  script:
+    - echo "Building the Docker image..."
+    - ls -larth
+    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME_STAGE:$TAG .
+    - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
+    - docker images | grep -i $TAG
+  tags:
+    - rideshare-stage-robi
+  only:
+    - staging
+
+push_image_stage:
+  stage: push_stage
+  before_script:
+  - echo "Setting up environment..."
+  - export TZ=$TZ  # Apply the time zone
+  - date  # Check if the timezone is applied
+  - echo "$CI_REG_STAGE_USER and $CI_REG_STAGE_PASSWORD $REGISTRY"
+  - docker login -u $CI_REG_STAGE_USER -p $CI_REG_STAGE_PASSWORD $REGISTRY_STAGE
+  needs:
+    - build_image_stage
+  script:
+    - echo "Pushing the Docker image..."
+    - docker push $IMAGE_NAME_STAGE:$TAG
+    - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
+    - docker rmi $IMAGE_NAME_STAGE:$TAG
+  tags:
+    - rideshare-stage-robi
+  only:
+    - staging
