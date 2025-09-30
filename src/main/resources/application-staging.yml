@@ -26,9 +26,9 @@ spring:
       client-type: lettuce
       cluster:
         nodes:
-          - ${SPRING_REDIS_NODE_A:10.0.0.11}:${SPRING_REDIS_PORT:7000}
-          - ${SPRING_REDIS_NODE_B:10.0.0.12}:${SPRING_REDIS_PORT:7000}
-          - ${SPRING_REDIS_NODE_C:10.0.0.13}:${SPRING_REDIS_PORT:7000}
+          - ${SPRING_REDIS_NODE_A:10.0.0.11:7000}
+          - ${SPRING_REDIS_NODE_B:10.0.0.12:7000}
+          - ${SPRING_REDIS_NODE_C:10.0.0.13:7000}
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
     consumer:
