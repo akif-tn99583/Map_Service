@@ -11,9 +11,14 @@ spring:
     hibernate:
       ddl-auto: update
   datasource:
-    username: ${SPRING_POSTGRES_USERNAME:postgres}
-    password: ${SPRING_POSTGRES_PASSWORD:123456}
-    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:userservice}
+    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:mapservice}
+    username: ${SPRING_POSTGRES_USER:postgres}
+    password: ${SPRING_POSTGRES_PASSWORD:sql}
+    hikari:
+      minimum-idle: 10
+      maximum-pool-size: 30
+      idle-timeout: 30000
+      pool-name: HikariPool-mapservice
   data:
     redis:
       password: ${SPRING_REDIS_PASSWORD:}      # optional if your cluster uses auth
