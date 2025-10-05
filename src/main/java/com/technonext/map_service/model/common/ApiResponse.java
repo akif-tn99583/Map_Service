@@ -1,6 +1,5 @@
 package com.technonext.map_service.model.common;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Data;
 

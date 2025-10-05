@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.exception.MapException;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -31,7 +32,7 @@ public class MapServiceImpl implements MapService {
     private static final int TIMEOUT_SECONDS = 30;
 
     @Override
-    public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
+    public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) throws MapException {
         LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
                 () -> tnMapService.reverseGeocode(request),
@@ -48,7 +49,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
+    public List<LocationMarker> getGeocode(PlaceSearchRequest request) throws MapException {
         List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
                 () -> CompletableFuture.failedFuture(new ServiceException("Geocoding not supported by TN Maps service")),
@@ -65,7 +66,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public RouteResponseDto getDirections(DirectionsRequest request) {
+    public RouteResponseDto getDirections(DirectionsRequest request) throws MapException {
         log.info("Getting directions using request object: origin=({}, {}), destination=({}, {}), mode={}, waypoints={}",
                 request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                 request.getDestination().getLatitude(), request.getDestination().getLongitude(),
@@ -80,7 +81,7 @@ public class MapServiceImpl implements MapService {
     }
 
     @Override
-    public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
+    public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) throws MapException {
         log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
         return localMapService.getSuggestedLocations(request);
     }
@@ -88,7 +89,7 @@ public class MapServiceImpl implements MapService {
     private <T> T executeWithDualFallback(String operationName,
                                           Supplier<CompletableFuture<T>> primaryCall,
                                           Supplier<CompletableFuture<T>> fallbackCall,
-                                          Function<T, Boolean> resultValidator) {
+                                          Function<T, Boolean> resultValidator) throws MapException {
         try {
             log.info("Starting operation: {}", operationName);
 
@@ -115,7 +116,7 @@ public class MapServiceImpl implements MapService {
 
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
-            throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+            throw new MapException(operationName + " failed: " + e.getMessage(), null);
         }
     }
 }
