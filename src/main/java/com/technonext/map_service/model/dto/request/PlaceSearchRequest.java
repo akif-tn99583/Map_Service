@@ -25,7 +25,7 @@ public class PlaceSearchRequest {
 
     @Min(value = 1, message = "Limit must be at least 1")
     @Max(value = 5, message = "Limit cannot exceed 5")
-    private Integer limit = 5;
+    private Integer limit = 1;
 
     @NotNull(message = "Latitude is required")
     @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
