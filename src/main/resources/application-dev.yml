@@ -16,10 +16,14 @@ spring:
     url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:postgres}
   data:
     redis:
-      host: ${SPRING_REDIS_HOST:localhost}
-      port: ${SPRING_REDIS_PORT:6379}
-      connect-timeout: 2s
-      password: ${SPRING_REDIS_PASSWORD:}
+      password: ${SPRING_REDIS_PASSWORD:password}
+      timeout: 3s
+      client-type: lettuce
+      cluster:
+        nodes:
+          - ${SPRING_REDIS_NODE_A:10.0.0.11:7000}
+          - ${SPRING_REDIS_NODE_B:10.0.0.12:7000}
+          - ${SPRING_REDIS_NODE_C:10.0.0.13:7000}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
