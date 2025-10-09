@@ -13,6 +13,7 @@ import java.util.List;
 @Setter
 public class RedisProperties {
 
+
     private String password;
     private Cluster cluster;
 
