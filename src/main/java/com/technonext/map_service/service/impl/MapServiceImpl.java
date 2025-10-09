@@ -51,7 +51,8 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
         List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
-                () -> CompletableFuture.failedFuture(new ServiceException("Geocoding not supported by TN Maps service")),
+//                () -> CompletableFuture.failedFuture(new ServiceException("Geocoding not supported by TN Maps service")),
+                () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request),
                 res -> res != null && res.size() >= request.getLimit()
         );
