@@ -4,7 +4,7 @@ tn-maps:
 
 google:
   maps:
-    api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
+    api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyAIZ2OLRbN-Ggcj4aszep21AOVzOC6eBQQ}
 
 spring:
   jpa:
