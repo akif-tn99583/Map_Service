@@ -1,6 +1,6 @@
 tn-maps:
-  api-key: ${TN_MAPS_API_KEY:YxyS2xk0ZFXXxp-s_HhQcX4Q9aKiVN0I1pZvd7MASHtftJP6RpV2e12JSHVwTkzzCMFmOVujybq6Io7jVEzu6Q}
-  package-name: ${TN_MAPS_PACKAGE_NAME:com.ridesharing.app}
+  api-key: ${TN_MAPS_API_KEY:uybZg4e51LPSxl6rpM91fJI7scEjj428GJh4QEQ1Nya5pjpVE8NZoBu4X4c5n30Lj1vowkSQv9zyHS4VCohSRA}
+  package-name: ${TN_MAPS_PACKAGE_NAME:com.technonext.mapservice}
 
 google:
   maps:
