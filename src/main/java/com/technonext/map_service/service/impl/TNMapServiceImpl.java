@@ -28,37 +28,32 @@ public class TNMapServiceImpl implements TNMapService {
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
-        return callSdk(callback -> sdk.reversegeocode(request.getLat(), request.getLon(),request.getLanguage(), callback))
-                .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson((String) jsonResponse, request.getLat(), request.getLon()));
+        return callSdk(callback ->
+                sdk.reverseV2(tnMapConverter.convertToReverseGeocodeRequest(request), callback))
+                .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson(jsonResponse, request.getLat(), request.getLon()));
     }
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
-        return callSdk(callback -> sdk.geocode(request.getQuery(), request.getLanguage(), request.getLimit(), callback))
-                .thenApply(jsonResponse -> tnMapConverter.fromGeocodeJson((String) jsonResponse));
+        return callSdk(callback ->
+                sdk.searchByRadius(tnMapConverter.convertToSearchByRadiusRequest(request), callback))
+                .thenApply(tnMapConverter::fromGeocodeJson);
     }
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
         return callSdk(callback ->
-                sdk.getDistanceMatrixDetails(
-                        request.getOrigin().getLatitude(),
-                        request.getOrigin().getLongitude(),
-                        request.getDestination().getLatitude(),
-                        request.getDestination().getLongitude(),
-                        request.getMode().getTnMapsValue(),
-                        callback
-                ))
-                .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson((String) jsonResponse, request));
+                sdk.multiStopPoints( tnMapConverter.convertToMultiStopPointsRequest(request), callback))
+                .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson(jsonResponse, request));
     }
 
-    private <T> CompletableFuture<T> callSdk(Consumer<TNMapSDK.ResponseCallback<T>> sdkMethod) {
-        CompletableFuture<T> future = new CompletableFuture<>();
+    private CompletableFuture<String> callSdk(Consumer<TNMapSDK.ResponseCallback<String>> sdkMethod) {
+        CompletableFuture<String> future = new CompletableFuture<>();
 
         try {
             sdkMethod.accept(new TNMapSDK.ResponseCallback<>() {
                 @Override
-                public void onSuccess(T response) {
+                public void onSuccess(String response) {
                     log.debug("TNMap SDK response received");
                     future.complete(response);
                 }
