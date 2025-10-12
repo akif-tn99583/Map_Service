@@ -5,9 +5,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
+import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
+import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
+import com.technonext.map_service.model.dto.request.WaypointWithOrder;
 import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
+import com.technonext.network.model.MultiStopPointsRequest;
+import com.technonext.network.model.ReverseV2Request;
+import com.technonext.network.model.SearchByRadiusRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -15,6 +21,8 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import static com.technonext.map_service.common.constant.TNMapsConstants.*;
 
 /**
  * Converter to transform TN Map JSON responses to DTOs
@@ -25,6 +33,56 @@ import java.util.List;
 public class TNMapConverter {
 
     private final ObjectMapper objectMapper;
+
+    public ReverseV2Request convertToReverseGeocodeRequest(ReverseGeocodeRequest request) {
+        return new ReverseV2Request.Builder(request.getLat(),request.getLon())
+                .acceptLanguage(request.getLanguage())
+                .limit(REVERSE_GEOCODE_RESULT_LIMIT)
+                .page(DEFAULT_PAGE)
+                .radius(REVERSE_GEOCODE_DEFAULT_RADIUS)
+                .build();
+    }
+
+    public SearchByRadiusRequest convertToSearchByRadiusRequest(PlaceSearchRequest request) {
+        return new SearchByRadiusRequest.Builder(request.getQuery())
+                .acceptLanguage(request.getLanguage())
+                .lat(request.getLat())
+                .lon(request.getLon())
+                .radius(GEOCODE_SEARCH_DEFAULT_RADIUS)
+                .page(DEFAULT_PAGE)
+                .limit(request.getLimit())
+                .build();
+    }
+
+    public MultiStopPointsRequest convertToMultiStopPointsRequest(DirectionsRequest request) {
+
+        ArrayList<MultiStopPointsRequest.StopPoint> stopPoints = new ArrayList<>();
+
+        int id = 0;
+
+        for (WaypointWithOrder waypointWithOrder : request.getWaypoints()) {
+            id++;
+            stopPoints.add(
+                    new MultiStopPointsRequest.StopPoint(
+                            id,
+                            waypointWithOrder.getStoppage().getLatitude(),
+                            waypointWithOrder.getStoppage().getLongitude()
+                    )
+            );
+        }
+
+        stopPoints.add(new MultiStopPointsRequest.StopPoint(
+                id+1,
+                request.getDestination().getLatitude(),
+                request.getDestination().getLongitude()
+        ));
+        return new MultiStopPointsRequest(
+                request.getOrigin().getLatitude(),
+                request.getOrigin().getLongitude(),
+                stopPoints,
+                request.getMode().getTnMapsValue()
+        );
+    }
 
     /**
      * Convert TN Map reverse geocode JSON response to LocationMarker
@@ -39,20 +97,23 @@ public class TNMapConverter {
             }
 
             JsonNode data = root.path("data");
-            if (data.isMissingNode()) {
-                return createDefaultLocationMarker(lat, lon);
+            JsonNode items = data.path("items");
+            JsonNode firstItem = null;
+
+            if (items.isArray() && !items.isEmpty()) {
+                firstItem = items.get(0);
             }
 
-            log.info("Reverse geocode response: {}", data);
+            log.info("Reverse geocode response: {}", items);
 
             return LocationMarker.builder()
                     .lat(lat)
                     .lng(lon)
-                    .name(data.path("display_name").asText(null))
-                    .address(data.path("display_address").asText(null))
+                    .name(firstItem.path("address").asText(null))
+                    .address(firstItem.path("localArea").asText(null))
                     .category(determinePlaceCategoryFromJson(data))
                     .source(PlaceSource.MAP_PIN)
-                    .placeId(data.path("place_id").asText(null))
+                    .placeId(firstItem.path("placeId").asText(null))
                     .build();
 
         } catch (JsonProcessingException e) {
@@ -73,16 +134,18 @@ public class TNMapConverter {
                 return Collections.emptyList();
             }
 
-            JsonNode dataArray = root.path("data");
-            if (!dataArray.isArray() || dataArray.isEmpty()) {
+            JsonNode data = root.path("data");
+            JsonNode items = data.path("items");
+
+            if (items.isArray() && items.isEmpty()) {
                 return Collections.emptyList();
             }
 
-            log.info("Geocode response: {}", dataArray);
+            log.info("Geocode response: {}", items);
             List<LocationMarker> markers = new ArrayList<>();
 
             // Process each result
-            for (JsonNode result : dataArray) {
+            for (JsonNode result : items) {
                 try {
                     // Extract coordinates
                     double lat = result.path("lat").asDouble();
@@ -92,11 +155,11 @@ public class TNMapConverter {
                     LocationMarker marker = LocationMarker.builder()
                             .lat(lat)
                             .lng(lng)
-                            .name(result.path("name").asText(null))
-                            .address(result.path("display_name").asText(null))
-                            .category(List.of(mapStringToPlaceCategory(result.path("addresstype").asText(null))))
+                            .name(result.path("address").asText(null))
+                            .address(result.path("localArea").asText(null))
+                            .category(determinePlaceCategoryFromJson(data))
                             .source(PlaceSource.GEOCODING)
-                            .placeId(result.path("place_id").asText(null))
+                            .placeId(result.path("placeId").asText(null))
                             .build();
 
                     markers.add(marker);
@@ -126,7 +189,7 @@ public class TNMapConverter {
                 throw new ServiceException("TNMap API error: " + errorMessage);
             }
 
-            JsonNode routeResponse = root.path("data").path("routeResponse");
+            JsonNode routeResponse = root.path("data");
             log.info("Route response: {}", routeResponse);
 
             if (routeResponse.isMissingNode()) {
@@ -135,7 +198,7 @@ public class TNMapConverter {
             }
 
             // Extract routes
-            JsonNode routesArray = routeResponse.path("routes");
+            JsonNode routesArray = routeResponse.path("routeSummaries");
             if (!routesArray.isArray() || routesArray.isEmpty()) {
                 log.warn("No routes found in response");
                 return createEmptyRouteResponse(request);
@@ -204,8 +267,8 @@ public class TNMapConverter {
     private RouteDto extractRouteDto(JsonNode routeNode) {
         try {
             // Extract basic route information
-            Double distance = routeNode.path("distance").asDouble();
-            Double duration = routeNode.path("duration").asDouble();
+            Double distance = routeNode.path("distanceInMeters").asDouble();
+            Double duration = routeNode.path("etaInSeconds").asDouble();
             String geometry = routeNode.path("geometry").asText();
 
             // Extract segments from legs
@@ -317,32 +380,6 @@ public class TNMapConverter {
         return null;
     }
 
-    // Helper method to extract waypoints
-//    private List<LatLng> extractWaypoints(JsonNode waypointsArray) {
-//        List<LatLng> waypoints = new ArrayList<>();
-//
-//        if (!waypointsArray.isArray()) {
-//            return waypoints;
-//        }
-//
-//        for (JsonNode waypoint : waypointsArray) {
-//            try {
-//                JsonNode location = waypoint.path("location");
-//                if (location.isArray() && location.size() >= 2) {
-//                    LatLng waypointLocation = LatLng.builder()
-//                            .longitude(location.get(0).asDouble()) // TNMap uses [lng, lat]
-//                            .latitude(location.get(1).asDouble())
-//                            .build();
-//                    waypoints.add(waypointLocation);
-//                }
-//            } catch (Exception e) {
-//                log.warn("Failed to extract waypoint: {}", e.getMessage());
-//            }
-//        }
-//
-//        return waypoints;
-//    }
-
     // Helper method to create default location marker
     private LocationMarker createDefaultLocationMarker(double lat, double lon) {
         return LocationMarker.builder()
@@ -354,7 +391,7 @@ public class TNMapConverter {
                 .build();
     }
 
-    // Helper method to create empty route response
+    // Helper method to create an empty route response
     private RouteResponseDto createEmptyRouteResponse(DirectionsRequest request) {
         return RouteResponseDto.builder()
                 .startLocation(request.getOrigin())
