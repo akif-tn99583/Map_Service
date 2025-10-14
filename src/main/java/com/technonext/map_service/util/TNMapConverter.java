@@ -58,24 +58,27 @@ public class TNMapConverter {
 
         ArrayList<MultiStopPointsRequest.StopPoint> stopPoints = new ArrayList<>();
 
-        int id = 0;
+        int id = 1;
 
-        for (WaypointWithOrder waypointWithOrder : request.getWaypoints()) {
-            id++;
-            stopPoints.add(
-                    new MultiStopPointsRequest.StopPoint(
-                            id,
-                            waypointWithOrder.getStoppage().getLatitude(),
-                            waypointWithOrder.getStoppage().getLongitude()
-                    )
-            );
+        List<WaypointWithOrder> waypoints = request.getWaypoints();
+        if (waypoints != null && !waypoints.isEmpty()) {
+            for (WaypointWithOrder waypoint : waypoints) {
+                if (waypoint.getStoppage() != null) {
+                    stopPoints.add(new MultiStopPointsRequest.StopPoint(
+                            id++,
+                            waypoint.getStoppage().getLatitude(),
+                            waypoint.getStoppage().getLongitude()
+                    ));
+                }
+            }
         }
 
         stopPoints.add(new MultiStopPointsRequest.StopPoint(
-                id+1,
+                id,
                 request.getDestination().getLatitude(),
                 request.getDestination().getLongitude()
         ));
+
         return new MultiStopPointsRequest(
                 request.getOrigin().getLatitude(),
                 request.getOrigin().getLongitude(),
