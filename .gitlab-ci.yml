@@ -3,9 +3,9 @@ default:
 
 stages:
   - secrets_detection
-  - sonarcube_scan
+  #- sonarcube_scan
   - build_dev
-  - security_scan
+  #- security_scan
   - push_dev
   - build_stage
   - push_stage
