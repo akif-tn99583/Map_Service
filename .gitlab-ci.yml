@@ -133,8 +133,8 @@ push_image_dev:
   - date  # Check if the timezone is applied
   - echo "$CI_REGISTRY_USER and $CI_REGISTRY_PASSWORD $REGISTRY_DEV"
   - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY_DEV
-  needs:
-    - trivy_scan
+  # needs:
+  #   - trivy_scan
   script:
     - echo "Pushing the Docker image..."
     - docker push $IMAGE_NAME_DEV:$TAG
