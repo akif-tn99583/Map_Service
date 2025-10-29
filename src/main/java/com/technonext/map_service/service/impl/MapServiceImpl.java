@@ -34,7 +34,8 @@ public class MapServiceImpl implements MapService {
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
         LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
-                () -> tnMapService.reverseGeocode(request),
+                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+//                () -> tnMapService.reverseGeocode(request),
                 () -> googleMapService.reverseGeocode(request),
                 Objects::nonNull // Single result validation
         );
@@ -51,8 +52,8 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
         List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
-//                () -> CompletableFuture.failedFuture(new ServiceException("Geocoding not supported by TN Maps service")),
-                () -> tnMapService.geocode(request),
+                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+//                () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request),
                 res -> res != null && res.size() >= request.getLimit()
         );
@@ -74,7 +75,8 @@ public class MapServiceImpl implements MapService {
 
         return executeWithDualFallback(
                 "Directions",
-                () -> tnMapService.getDirections(request),
+                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+//                () -> tnMapService.getDirections(request),
                 () -> googleMapService.getDirections(request),
                 result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );

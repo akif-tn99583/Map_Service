@@ -40,7 +40,7 @@ public class GoogleMapConverter {
         requestBody.put(GoogleConstants.PARAM_LANGUAGE_CODE, request.getLanguage());
         requestBody.put(GoogleConstants.PARAM_MAX_RESULT_COUNT, limit);
         requestBody.put(GoogleConstants.PARAM_REGION_CODE, GoogleConstants.REGION_CODE);
-        requestBody.put(GoogleConstants.PARAM_LOCATION_BIAS,buildLocationBias(request.getLat(), request.getLon()));
+        requestBody.put(GoogleConstants.PARAM_LOCATION_BIAS, buildLocationBias(request.getLat(), request.getLon()));
 
         return requestBody;
     }
@@ -253,11 +253,15 @@ public class GoogleMapConverter {
             JsonNode durationNode = routeNode.get(GoogleConstants.NODE_DURATION);
             if (durationNode != null && !durationNode.isNull()) {
                 builder.duration(parseDurationToSeconds(durationNode.asText()));
+            } else {
+                builder.duration(0.0);
             }
 
             JsonNode distanceNode = routeNode.get(GoogleConstants.NODE_DISTANCE_METERS);
             if (distanceNode != null && !distanceNode.isNull()) {
                 builder.distance(distanceNode.asDouble());
+            } else {
+                builder.distance(0.0);
             }
 
             JsonNode polylineNode = routeNode.path(GoogleConstants.NODE_POLYLINE).get(GoogleConstants.NODE_ENCODED_POLYLINE);
@@ -307,11 +311,15 @@ public class GoogleMapConverter {
             JsonNode durationNode = stepNode.get(GoogleConstants.NODE_STATIC_DURATION);
             if (durationNode != null && !durationNode.isNull()) {
                 builder.duration(parseDurationToSeconds(durationNode.asText()));
+            } else {
+                builder.duration(0.0);
             }
 
             JsonNode distanceNode = stepNode.get(GoogleConstants.NODE_DISTANCE_METERS);
             if (distanceNode != null && !distanceNode.isNull()) {
                 builder.distance(distanceNode.asDouble());
+            } else {
+                builder.distance(0.0);
             }
 
             JsonNode startLocationNode = stepNode.path(GoogleConstants.NODE_START_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
