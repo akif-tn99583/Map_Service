@@ -34,8 +34,8 @@ public class MapServiceImpl implements MapService {
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
         LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
-                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
-//                () -> tnMapService.reverseGeocode(request),
+//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+                () -> tnMapService.reverseGeocode(request),
                 () -> googleMapService.reverseGeocode(request),
                 Objects::nonNull // Single result validation
         );
@@ -75,8 +75,8 @@ public class MapServiceImpl implements MapService {
 
         return executeWithDualFallback(
                 "Directions",
-                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
-//                () -> tnMapService.getDirections(request),
+//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+                () -> tnMapService.getDirections(request),
                 () -> googleMapService.getDirections(request),
                 result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );
