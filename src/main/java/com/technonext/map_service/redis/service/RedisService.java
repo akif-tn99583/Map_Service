@@ -17,7 +17,7 @@ import java.util.Set;
 @Slf4j
 public class RedisService {
     private static final String redisErrorMessagePrefix = "Error fetching data in Redis cache: {} for key : ";
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final RedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
     public void set(String key, Object value) {

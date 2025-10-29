@@ -1,6 +1,6 @@
 tn-maps:
-  api-key: ${TN_MAPS_API_KEY:YxyS2xk0ZFXXxp-s_HhQcX4Q9aKiVN0I1pZvd7MASHtftJP6RpV2e12JSHVwTkzzCMFmOVujybq6Io7jVEzu6Q}
-  package-name: ${TN_MAPS_PACKAGE_NAME:com.ridesharing.app}
+  api-key: ${TN_MAPS_API_KEY:uybZg4e51LPSxl6rpM91fJI7scEjj428GJh4QEQ1Nya5pjpVE8NZoBu4X4c5n30Lj1vowkSQv9zyHS4VCohSRA}
+  package-name: ${TN_MAPS_PACKAGE_NAME:com.technonext.mapservice}
 
 google:
   maps:
@@ -11,16 +11,24 @@ spring:
     hibernate:
       ddl-auto: update
   datasource:
+    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:mapservice}
     username: ${SPRING_POSTGRES_USERNAME:postgres}
-    password: ${SPRING_POSTGRES_PASSWORD:123456}
-    url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:userservice}
+    password: ${SPRING_POSTGRES_PASSWORD:sql}
+    hikari:
+      minimum-idle: 10
+      maximum-pool-size: 30
+      idle-timeout: 30000
+      pool-name: HikariPool-mapservice
   data:
     redis:
-      host: ${SPRING_REDIS_HOST:localhost}
-      port: ${SPRING_REDIS_PORT:6379}
-      connect-timeout: 2s
-      password: ${SPRING_REDIS_PASSWORD:}
-
+      password: ${SPRING_REDIS_PASSWORD:password}
+      timeout: 3s
+      client-type: lettuce
+      cluster:
+        nodes:
+          - ${SPRING_REDIS_NODE_A:10.0.0.11:7000}
+          - ${SPRING_REDIS_NODE_B:10.0.0.12:7000}
+          - ${SPRING_REDIS_NODE_C:10.0.0.13:7000}
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
     consumer:

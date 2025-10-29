@@ -12,7 +12,7 @@ stages:
 
 variables:
   REGISTRY_DEV: "192.168.169.66/rideshare"
-  REGISTRY_STAGE: "registry.tnsl.rideshare/rideshare"
+  REGISTRY_STAGE: "192.168.169.66/rideshare-stage"
   IMAGE_NAME_DEV: "$REGISTRY_DEV/map-wrapper-api"
   IMAGE_NAME_STAGE: "$REGISTRY_STAGE/map-wrapper-api"
   #TAG: ${CI_PIPELINE_IID}
@@ -41,7 +41,7 @@ secret-scan:
     reports:
       secret_detection: gl-secret-detection-report.json  # Store report as artifact
   allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
-    
+
   tags:
     - rideshare
   only:
@@ -162,7 +162,7 @@ build_image_stage:
     - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
     - docker images | grep -i $TAG
   tags:
-    - rideshare-stage-robi
+    - rideshare
   only:
     - staging
 
@@ -182,6 +182,6 @@ push_image_stage:
     - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
     - docker rmi $IMAGE_NAME_STAGE:$TAG
   tags:
-    - rideshare-stage-robi
+    - rideshare
   only:
     - staging
