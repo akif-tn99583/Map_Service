@@ -15,6 +15,7 @@ import com.technonext.map_service.model.dto.response.Segment;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.model.enums.TravelMode;
+import com.technonext.map_service.model.google.SimpleAddressComponent;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.model.google.SimpleGeocodingResult;
 import lombok.RequiredArgsConstructor;
@@ -101,17 +102,28 @@ public class GoogleMapConverter {
                     .map(result -> result.formatted_address)
                     .collect(Collectors.toList());
 
+            // Extract name candidates from address components
+            List<String> nameCandidates = response.results.stream()
+                    .filter(result -> result.address_components != null && !result.address_components.isEmpty())
+                    .map(result -> extractNameFromComponents(result.address_components, result.types))
+                    .filter(name -> name != null && !name.isEmpty())
+                    .collect(Collectors.toList());
+            System.out.println("""
+                    this is the data--->
+                    """ + nameCandidates);
             List<String> allTypes = response.results.stream()
                     .filter(result -> result.types != null)
                     .flatMap(result -> result.types.stream())
                     .collect(Collectors.toList());
 
             String processedAddress = addressProcessor.processAddress(addressCandidates);
+            String processedName = addressProcessor.processName(nameCandidates);
             SimpleGeocodingResult primaryResult = response.results.getFirst();
 
             return LocationMarker.builder()
                     .lat(primaryResult.geometry.location.lat)
                     .lng(primaryResult.geometry.location.lng)
+                    .name(processedName != null ? processedName : GoogleConstants.UNKNOWN_LOCATION)
                     .address(processedAddress != null ? processedAddress : GoogleConstants.UNKNOWN_LOCATION)
                     .category(mapTypesToCategories(allTypes))
                     .source(PlaceSource.GEOCODING)
@@ -121,6 +133,25 @@ public class GoogleMapConverter {
             log.error("Error converting geocoding response", e);
             return createDefaultLocationMarker();
         }
+    }
+
+    /**
+     * Extract name from address components without type filtering.
+     *
+     * @param components List of address components
+     * @param types      Types associated with this result (not used)
+     * @return Extracted name or null if no suitable component found
+     */
+    private String extractNameFromComponents(List<SimpleAddressComponent> components, List<String> types) {
+        if (components == null || components.isEmpty()) {
+            return null;
+        }
+
+        return components.stream()
+                .map(SimpleAddressComponent::getLongName)
+                .filter(name -> name != null && !name.isEmpty())
+                .findFirst()
+                .orElse(null);
     }
 
     public List<LocationMarker> parseNewPlacesApiToLocationMarkers(String response, int limit) {

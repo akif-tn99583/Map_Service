@@ -8,8 +8,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * Utility class for processing address components from geocoding response.
@@ -84,6 +87,151 @@ public class AddressProcessor {
      */
     public CompletableFuture<String> processGeocodingResponseAsync(String apiResponseJson) {
         return CompletableFuture.supplyAsync(() -> processGeocodingResponse(apiResponseJson));
+    }
+
+    /**
+     * Processes a list of name strings to extract and clean meaningful parts.
+     * Similar to processAddress but optimized for shorter, more specific names.
+     *
+     * @param names List of name strings
+     * @return Formatted name string
+     */
+    public String processName(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return "Name not found";
+        }
+
+        List<String> namePartsList = new ArrayList<>();
+
+        for (String nameLine : names) {
+            if (nameLine != null && !nameLine.isEmpty()) {
+                // For names, we typically don't split by comma - we want the whole name
+                String cleanName = nameLine.trim();
+
+                // Skip if it's just a number
+                if (isInteger(cleanName)) {
+                    continue;
+                }
+
+                // Skip if it contains plus codes or unnamed indicators
+                if (cleanName.contains("+") || cleanName.toLowerCase().contains("unnamed")) {
+                    continue;
+                }
+
+                // Clean up administrative region labels for names too
+                if (cleanName.contains("Upazila") ||
+                        cleanName.contains("District") ||
+                        cleanName.contains("Division")) {
+
+                    log.debug("Before cleaning name: {}", cleanName);
+                    String[] splitPart = cleanName.split(" ");
+                    if (splitPart.length > 2) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < splitPart.length - 1; i++) {
+                            sb.append(splitPart[i]);
+                            if (i < splitPart.length - 2) {
+                                sb.append(" ");
+                            }
+                        }
+                        cleanName = sb.toString();
+                    } else if (splitPart.length > 0) {
+                        cleanName = splitPart[0];
+                    }
+                    log.debug("After cleaning name: {}", cleanName);
+                }
+
+                // Check for duplicates using similarity check
+                if (checkNamePart(cleanName, namePartsList)) {
+                    namePartsList.add(cleanName);
+                }
+            }
+        }
+
+        if (namePartsList.isEmpty()) {
+            return "Name not found";
+        }
+
+        // Remove exact duplicates while preserving order
+        List<String> uniqueNames = namePartsList.stream()
+                .distinct()
+                .collect(Collectors.toList());
+
+        // Pick the most specific name
+        String result = selectMostSpecificName(uniqueNames);
+        log.debug("Final name: {}", result);
+        return result;
+    }
+
+    /**
+     * Selects the most specific name from a list of candidates.
+     * Prioritizes street addresses > neighborhoods > generic locations.
+     *
+     * @param names List of unique name candidates
+     * @return Most specific name
+     */
+    private String selectMostSpecificName(List<String> names) {
+        if (names.isEmpty()) {
+            return "Name not found";
+        }
+
+        log.debug("Selecting most specific from {} candidates: {}", names.size(), names);
+
+        // Priority 1: Names with numbers (likely street addresses like "240 Madani Avenue")
+        Optional<String> streetAddress = names.stream()
+                .filter(name -> name.matches(".*\\d+.*"))  // Contains at least one digit
+                .filter(name -> name.split("\\s+").length > 1)  // More than one word
+                .findFirst();
+
+        if (streetAddress.isPresent()) {
+            log.debug("Selected street address: {}", streetAddress.get());
+            return streetAddress.get();
+        }
+
+        // Priority 2: Multi-word names (likely neighborhoods or specific places)
+        Optional<String> multiWord = names.stream()
+                .filter(name -> name.split("\\s+").length > 1)
+                .findFirst();
+
+        if (multiWord.isPresent()) {
+            log.debug("Selected multi-word name: {}", multiWord.get());
+            return multiWord.get();
+        }
+
+        // Priority 3: Longer single-word names (more specific)
+        String longestName = names.stream()
+                .max(Comparator.comparingInt(String::length))
+                .orElse(names.getFirst());
+
+        log.debug("Selected longest name: {}", longestName);
+        return longestName;
+    }
+
+    /**
+     * Checks if a given name part is valid and not a duplicate.
+     *
+     * @param namepart       Name part to check
+     * @param existingNames  Existing name parts
+     * @return True if the part should be included
+     */
+    private boolean checkNamePart(String namepart, List<String> existingNames) {
+        // Skip if just a number
+        if (isInteger(namepart)) {
+            return false;
+        }
+
+        // Skip plus codes and unnamed locations
+        if (namepart.contains("+") || namepart.toLowerCase().contains("unnamed")) {
+            return false;
+        }
+
+        // Avoid similarity-based duplicates
+        for (String otherName : existingNames) {
+            if (similarityCheck(namepart, otherName)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

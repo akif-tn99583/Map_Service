@@ -12,7 +12,7 @@ spring:
       ddl-auto: update
   datasource:
     username: ${SPRING_POSTGRES_USERNAME:postgres}
-    password: ${SPRING_POSTGRES_PASSWORD:123456}
+    password: ${SPRING_POSTGRES_PASSWORD:sql}
     url: jdbc:postgresql://${SPRING_POSTGRES_HOST:localhost}:${SPRING_POSTGRES_PORT:5432}/${SPRING_POSTGRES_DB:postgres}
   data:
     redis:
@@ -21,9 +21,9 @@ spring:
       client-type: lettuce
       cluster:
         nodes:
-          - ${SPRING_REDIS_NODE_A:10.0.0.11:7000}
-          - ${SPRING_REDIS_NODE_B:10.0.0.12:7000}
-          - ${SPRING_REDIS_NODE_C:10.0.0.13:7000}
+          - ${SPRING_REDIS_NODE_A:localhost:7000}
+          - ${SPRING_REDIS_NODE_B:localhost:7001}
+          - ${SPRING_REDIS_NODE_C:localhost:7002}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
