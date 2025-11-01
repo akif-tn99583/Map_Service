@@ -75,8 +75,8 @@ public class MapServiceImpl implements MapService {
 
         return executeWithDualFallback(
                 "Directions",
-                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
-//                () -> tnMapService.getDirections(request),
+//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
+                () -> tnMapService.getDirections(request),
                 () -> googleMapService.getDirections(request),
                 result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
         );
