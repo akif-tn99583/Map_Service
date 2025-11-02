@@ -35,23 +35,33 @@ public class TNMapConverter {
     private final ObjectMapper objectMapper;
 
     public ReverseV2Request convertToReverseGeocodeRequest(ReverseGeocodeRequest request) {
-        return new ReverseV2Request.Builder(request.getLat(),request.getLon())
-                .acceptLanguage(request.getLanguage())
-                .limit(REVERSE_GEOCODE_RESULT_LIMIT)
-                .page(DEFAULT_PAGE)
-                .radius(REVERSE_GEOCODE_DEFAULT_RADIUS)
-                .build();
+        try{
+            return new ReverseV2Request.Builder(request.getLat(),request.getLon())
+                    .acceptLanguage(request.getLanguage())
+                    .limit(REVERSE_GEOCODE_RESULT_LIMIT)
+                    .page(DEFAULT_PAGE)
+                    .radius(REVERSE_GEOCODE_DEFAULT_RADIUS)
+                    .build();
+        }catch (Exception e){
+            log.error("Failed to convert reverse geocode request to TNMap request",e);
+            throw new ServiceException("Failed to convert reverse geocode request to TNMap request",e);
+        }
     }
 
     public SearchByRadiusRequest convertToSearchByRadiusRequest(PlaceSearchRequest request) {
-        return new SearchByRadiusRequest.Builder(request.getQuery())
-                .acceptLanguage(request.getLanguage())
-                .lat(request.getLat())
-                .lon(request.getLon())
-                .radius(GEOCODE_SEARCH_DEFAULT_RADIUS)
-                .page(DEFAULT_PAGE)
-                .limit(request.getLimit())
-                .build();
+        try {
+            return new SearchByRadiusRequest.Builder(request.getQuery())
+                    .acceptLanguage(request.getLanguage())
+                    .lat(request.getLat())
+                    .lon(request.getLon())
+                    .radius(GEOCODE_SEARCH_DEFAULT_RADIUS)
+                    .page(DEFAULT_PAGE)
+                    .limit(request.getLimit())
+                    .build();
+        } catch (Exception e) {
+            log.error("Failed to convert reverse geocode request to TNMap request",e);
+            throw new ServiceException("Failed to convert reverse geocode request to TNMap request",e);
+        }
     }
 
     public MultiStopPointsRequest convertToMultiStopPointsRequest(DirectionsRequest request) {

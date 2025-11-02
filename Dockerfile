@@ -47,4 +47,13 @@ EXPOSE 8086
 ENV SPRING_PROFILES_ACTIVE=dev
 
 # Set the entrypoint to run the Spring Boot application with the environment variable
-ENTRYPOINT ["java", "-javaagent:/app/elastic-apm-agent.jar", "-jar", "app.jar", "--spring.profiles.active=${SPRING_PROFILES_ACTIVE}"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", \
+    "-XX:InitialRAMPercentage=50.0", \
+    "-XX:MaxRAMPercentage=70.0", \
+    "-XX:+UseG1GC", \
+    "-XX:MaxGCPauseMillis=200", \
+    "-XX:+UseStringDeduplication", \
+    "-XX:+HeapDumpOnOutOfMemoryError", \
+    "-javaagent:/app/elastic-apm-agent.jar", \
+    "-jar", "app.jar", \
+    "--spring.profiles.active=${SPRING_PROFILES_ACTIVE}"]
