@@ -2,7 +2,7 @@ spring:
   application:
     name: Map_Service
   profiles:
-    active: staging
+    active: dev
 server:
   port: 8086
 management:
