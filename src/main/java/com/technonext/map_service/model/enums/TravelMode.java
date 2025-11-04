@@ -1,11 +1,11 @@
 package com.technonext.map_service.model.enums;
 
 public enum TravelMode {
-    DRIVE("CAR"),
-    BIKE("BIKE"),
-    WALK("WALKING"),
-    BICYCLE("BICYCLE"),
-    THREE_WHEELER("CNG");
+    DRIVE("car"),
+    BIKE("bike"),
+    WALK("walking"),
+    BICYCLE("bicycle"),
+    THREE_WHEELER("cng");
 
     private final String tnMapsValue;
 
