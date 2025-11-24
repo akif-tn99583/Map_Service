@@ -6,6 +6,20 @@ google:
   maps:
     api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
 
+map:
+  tn-maps:
+    reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:false}
+    geocode: ${MAP_TN_GEOCODE:false}
+    directions: ${MAP_TN_DIRECTIONS:true}
+  google-maps:
+    reverse-geocode: ${MAP_GOOGLE_REVERSE_GEOCODE:true}
+    geocode: ${MAP_GOOGLE_GEOCODE:true}
+    directions: ${MAP_GOOGLE_DIRECTIONS:true}
+  local-db:
+    reverse-geocode: ${MAP_LOCAL_REVERSE_GEOCODE:true}
+    geocode: ${MAP_LOCAL_GEOCODE:true}
+    directions: ${MAP_LOCAL_DIRECTIONS:false}
+
 spring:
   jpa:
     hibernate:

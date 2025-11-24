@@ -1,6 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.common.constant.GoogleConstants;
+import com.technonext.map_service.configs.mapProviderConfig.MapProviderConfig;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -29,12 +30,17 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     private final WebClient webClient;
     private final GoogleMapConverter googleMapConverter;
+    private final MapProviderConfig config;
 
     @Value("${google.maps.api-key}")
     private String apiKey;
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+        if (!config.getGoogleMaps().isGeocode()) {
+            log.info("Google Maps is disabled for geocode");
+            return CompletableFuture.failedFuture(new ServiceException("Google Maps disabled"));
+        }
 
         return callGoogleMaps(client -> client.post()
                 .uri(GoogleConstants.PLACES_TEXT_SEARCH_URL)
@@ -51,6 +57,10 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
+        if (!config.getGoogleMaps().isReverseGeocode()) {
+            log.info("Google Maps is disabled for reverse-geocode");
+            return CompletableFuture.failedFuture(new ServiceException("Google Maps disabled"));
+        }
 
         return callGoogleMaps(client ->
                 client.get()
@@ -70,6 +80,10 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
+        if (!config.getGoogleMaps().isDirections()) {
+            log.info("Google Maps is disabled for directions");
+            return CompletableFuture.failedFuture(new ServiceException("Google Maps disabled"));
+        }
 
         return callGoogleMaps(client -> client.post()
                 .uri(GoogleConstants.ROUTES_API_URL)

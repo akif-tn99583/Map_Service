@@ -6,6 +6,20 @@ google:
   maps:
     api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyChlcCLdvlq5boYZkwE0O17RcnL8P63aDs}
 
+map:
+  tn-maps:
+    reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:false}
+    geocode: ${MAP_TN_GEOCODE:false}
+    directions: ${MAP_TN_DIRECTIONS:true}
+  google-maps:
+    reverse-geocode: ${MAP_GOOGLE_REVERSE_GEOCODE:true}
+    geocode: ${MAP_GOOGLE_GEOCODE:true}
+    directions: ${MAP_GOOGLE_DIRECTIONS:true}
+  local-db:
+    reverse-geocode: ${MAP_LOCAL_REVERSE_GEOCODE:true}
+    geocode: ${MAP_LOCAL_GEOCODE:true}
+    directions: ${MAP_LOCAL_DIRECTIONS:false}
+
 spring:
   jpa:
     hibernate:
@@ -21,9 +35,9 @@ spring:
       client-type: lettuce
       cluster:
         nodes:
-          - ${SPRING_REDIS_NODE_A:10.0.0.11:7000}
-          - ${SPRING_REDIS_NODE_B:10.0.0.12:7000}
-          - ${SPRING_REDIS_NODE_C:10.0.0.13:7000}
+          - ${SPRING_REDIS_NODE_A:localhost:7000}
+          - ${SPRING_REDIS_NODE_B:localhost:7000}
+          - ${SPRING_REDIS_NODE_C:localhost:7000}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
