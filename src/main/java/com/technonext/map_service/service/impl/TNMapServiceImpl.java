@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.configs.mapProviderConfig.MapProviderConfig;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -25,9 +26,15 @@ public class TNMapServiceImpl implements TNMapService {
 
     private final TNMapSDK sdk;
     private final TNMapConverter tnMapConverter;
+    private final MapProviderConfig config;
 
     @Override
     public CompletableFuture<LocationMarker> reverseGeocode(ReverseGeocodeRequest request) {
+        if (!config.getTnMaps().isReverseGeocode()) {
+            log.info("TN Maps is disabled for reverse-geocode");
+            return CompletableFuture.failedFuture(new ServiceException("TN Maps disabled"));
+        }
+
         return callSdk(callback ->
                 sdk.reverseV2(tnMapConverter.convertToReverseGeocodeRequest(request), callback))
                 .thenApply(jsonResponse -> tnMapConverter.fromReverseGeocodeJson(jsonResponse, request.getLat(), request.getLon()));
@@ -35,6 +42,11 @@ public class TNMapServiceImpl implements TNMapService {
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+        if (!config.getTnMaps().isGeocode()) {
+            log.info("TN Maps is disabled for geocode");
+            return CompletableFuture.failedFuture(new ServiceException("TN Maps disabled"));
+        }
+
         return callSdk(callback ->
                 sdk.searchByRadius(tnMapConverter.convertToSearchByRadiusRequest(request), callback))
                 .thenApply(tnMapConverter::fromGeocodeJson);
@@ -42,8 +54,13 @@ public class TNMapServiceImpl implements TNMapService {
 
     @Override
     public CompletableFuture<RouteResponseDto> getDirections(DirectionsRequest request) {
+        if (!config.getTnMaps().isDirections()) {
+            log.info("TN Maps is disabled for directions");
+            return CompletableFuture.failedFuture(new ServiceException("TN Maps disabled"));
+        }
+
         return callSdk(callback ->
-                sdk.multiStopPoints( tnMapConverter.convertToMultiStopPointsRequest(request), callback))
+                sdk.multiStopPoints(tnMapConverter.convertToMultiStopPointsRequest(request), callback))
                 .thenApply(jsonResponse -> tnMapConverter.fromDirectionsJson(jsonResponse, request));
     }
 
