@@ -76,8 +76,8 @@ update_manifest_dev:
       cd $TEMP_DIR
 
       echo "Configuring Git Identity"
-      git config --global user.email "ali.akkas@technonext.com"
-      git config --global user.name "ali.akkas"
+      git config user.email "$GITLAB_USER_EMAIL"
+      git config user.name "$GITLAB_USER_NAME"
 
       echo "Checking Out 'dev' branch"
       git checkout dev
