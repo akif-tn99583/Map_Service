@@ -1,4 +1,4 @@
-package com.technonext.map_service.configs.webClientConfig;
+package com.technonext.map_service.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

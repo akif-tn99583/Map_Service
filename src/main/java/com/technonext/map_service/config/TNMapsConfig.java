@@ -1,4 +1,4 @@
-package com.technonext.map_service.configs.tnMapsConfigs;
+package com.technonext.map_service.config;
 
 import com.technonext.network.TNMapSDK;
 import org.springframework.beans.factory.annotation.Value;

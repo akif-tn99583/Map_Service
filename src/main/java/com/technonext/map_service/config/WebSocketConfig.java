@@ -1,7 +1,6 @@
-package com.technonext.map_service.configs.webSocketConfig;
+package com.technonext.map_service.config;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;

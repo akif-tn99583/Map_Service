@@ -1,4 +1,4 @@
-package com.technonext.map_service.configs.jacksonConfig;
+package com.technonext.map_service.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;

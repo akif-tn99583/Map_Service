@@ -1,4 +1,4 @@
-package com.technonext.map_service.configs.gMapsConfig;
+package com.technonext.map_service.config;
 
 import com.google.maps.GeoApiContext;
 import org.springframework.beans.factory.annotation.Value;

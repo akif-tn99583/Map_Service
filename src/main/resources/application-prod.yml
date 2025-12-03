@@ -6,6 +6,19 @@ google:
   maps:
     api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyB1ZxcwvFEcgK_pv02AaaxdnIruA_4ACGw}
 
+# Map Service Provider Configuration - Production optimized
+map-service:
+  providers:
+    tn-maps:
+      enabled: ${MAP_TN_ENABLED:true}
+      timeout-ms: ${MAP_TN_TIMEOUT_MS:700}      # Fast fail for cost savings
+      max-retries: ${MAP_TN_MAX_RETRIES:2}      # More retries for cheaper provider
+    google-maps:
+      enabled: ${MAP_GOOGLE_ENABLED:true}
+      timeout-ms: ${MAP_GOOGLE_TIMEOUT_MS:1500} # Longer timeout for expensive provider
+      max-retries: ${MAP_GOOGLE_MAX_RETRIES:1}  # Minimize retries to control costs
+  overall-timeout-ms: ${MAP_OVERALL_TIMEOUT_MS:10000}
+
 map:
   tn-maps:
     reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:false}

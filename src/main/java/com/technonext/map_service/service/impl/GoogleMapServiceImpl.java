@@ -1,7 +1,7 @@
 package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.common.constant.GoogleConstants;
-import com.technonext.map_service.configs.mapProviderConfig.MapProviderConfig;
+import com.technonext.map_service.config.MapProviderConfig;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;

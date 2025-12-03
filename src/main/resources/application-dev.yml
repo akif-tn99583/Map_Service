@@ -6,6 +6,19 @@ google:
   maps:
     api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyChlcCLdvlq5boYZkwE0O17RcnL8P63aDs}
 
+# Map Service Provider Configuration
+map-service:
+  providers:
+    tn-maps:
+      enabled: ${MAP_TN_ENABLED:true}
+      timeout-ms: ${MAP_TN_TIMEOUT_MS:700}
+      max-retries: ${MAP_TN_MAX_RETRIES:2}
+    google-maps:
+      enabled: ${MAP_GOOGLE_ENABLED:true}
+      timeout-ms: ${MAP_GOOGLE_TIMEOUT_MS:1500}
+      max-retries: ${MAP_GOOGLE_MAX_RETRIES:1}
+  overall-timeout-ms: ${MAP_OVERALL_TIMEOUT_MS:10000}
+
 map:
   tn-maps:
     reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:false}
@@ -47,19 +60,19 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       auto-offset-reset: earliest
     properties:
-            spring.json.trusted.packages: "*"
+      spring.json.trusted.packages: "*"
 
 
   cassandra:
-      contact-points: ${SPRING_CASSANDRA_HOST:192.168.169.104}
-      port: ${SPRING_CASSANDRA_PORT:9042}
-      username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
-      password: ${SPRING_CASSANDRA_PASSWORD:#CasndraDb@dm!nL0v3#}
-      keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
-      local-datacenter: datacenter1
-      schema-action: CREATE_IF_NOT_EXISTS
-      request:
-        timeout: 5s
-      connection:
-        connect-timeout: 10s
-        init-query-timeout: 5s
+    contact-points: ${SPRING_CASSANDRA_HOST:192.168.169.104}
+    port: ${SPRING_CASSANDRA_PORT:9042}
+    username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
+    password: ${SPRING_CASSANDRA_PASSWORD:#CasndraDb@dm!nL0v3#}
+    keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
+    local-datacenter: datacenter1
+    schema-action: CREATE_IF_NOT_EXISTS
+    request:
+      timeout: 5s
+    connection:
+      connect-timeout: 10s
+      init-query-timeout: 5s

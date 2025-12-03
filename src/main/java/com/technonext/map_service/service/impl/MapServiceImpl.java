@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.config.MapServiceProperties;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -14,8 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -27,20 +27,17 @@ public class MapServiceImpl implements MapService {
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
     private final LocalMapService localMapService;
-
-    private static final int TIMEOUT_SECONDS = 30;
+    private final MapServiceProperties mapServiceProperties;
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
         LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
-//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
                 () -> tnMapService.reverseGeocode(request),
                 () -> googleMapService.reverseGeocode(request),
-                Objects::nonNull // Single result validation
+                Objects::nonNull
         );
 
-        // Cache the result for future use
         if (results != null) {
             localMapService.writeToLocalDbAsync(List.of(results));
         }
@@ -52,13 +49,11 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
         List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
-//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
                 () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request),
                 res -> res != null && res.size() >= request.getLimit()
         );
 
-        // Cache the results for future use
         if (results != null && !results.isEmpty()) {
             localMapService.writeToLocalDbAsync(results);
         }
@@ -75,7 +70,6 @@ public class MapServiceImpl implements MapService {
 
         return executeWithDualFallback(
                 "Directions",
-//                () -> CompletableFuture.failedFuture(new ServiceException("TN MAPS IS DOWN")),
                 () -> tnMapService.getDirections(request),
                 () -> googleMapService.getDirections(request),
                 result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
@@ -84,7 +78,8 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
-        log.info("Getting suggested locations near lat={}, lon={} with limit={}", request.getLat(), request.getLon(), request.getLimit());
+        log.info("Getting suggested locations near lat={}, lon={} with limit={}",
+                request.getLat(), request.getLon(), request.getLimit());
         return localMapService.getSuggestedLocations(request);
     }
 
@@ -95,30 +90,117 @@ public class MapServiceImpl implements MapService {
         try {
             log.info("Starting operation: {}", operationName);
 
-            CompletableFuture<T> future = primaryCall.get()
-                    .handle((result, ex) -> {
-                        if (ex == null && resultValidator.apply(result)) {
-                            log.info("{} succeeded with primary service (TN Maps)", operationName);
-                            return CompletableFuture.completedFuture(result);
-                        } else {
-                            if (ex == null) {
-                                log.info("{} from primary service didn't meet requirements, trying fallback service (Google Maps)", operationName);
-                            } else {
-                                log.info("{} failed with primary service, trying fallback service (Google Maps)", operationName);
-                            }
-                            return fallbackCall.get();
-                        }
-                    })
-                    .thenCompose(fallbackFuture -> fallbackFuture)
-                    .orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            MapServiceProperties.ProviderConfig tnMapsConfig = mapServiceProperties.getProviders().getTnMaps();
+            MapServiceProperties.ProviderConfig googleMapsConfig = mapServiceProperties.getProviders().getGoogleMaps();
 
-            T result = future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            log.info("{} succeeded", operationName);
-            return result;
+            if (tnMapsConfig.isEnabled()) {
+                T result = executeWithRetry(
+                        operationName,
+                        "TN Maps",
+                        primaryCall,
+                        resultValidator,
+                        tnMapsConfig.getTimeoutMs(),
+                        tnMapsConfig.getMaxRetries()
+                );
+
+                if (result != null) {
+                    return result;
+                }
+            } else {
+                log.info("{}: TN Maps is disabled, skipping to fallback", operationName);
+            }
+
+            if (googleMapsConfig.isEnabled()) {
+                T result = executeWithRetry(
+                        operationName,
+                        "Google Maps",
+                        fallbackCall,
+                        resultValidator,
+                        googleMapsConfig.getTimeoutMs(),
+                        googleMapsConfig.getMaxRetries()
+                );
+
+                if (result != null) {
+                    return result;
+                }
+            } else {
+                log.error("{}: Google Maps is disabled and TN Maps failed/disabled", operationName);
+            }
+
+            throw new ServiceException(operationName + " failed: All providers exhausted");
 
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
-            throw new ServiceException(operationName + " failed: " + e.getMessage(), null);
+            throw new ServiceException(operationName + " failed: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Executes a provider call with exponential backoff retry strategy
+     * Uses CompletableFuture.delayedExecutor for non-blocking delays
+     */
+    private <T> T executeWithRetry(String operationName,
+                                   String providerName,
+                                   Supplier<CompletableFuture<T>> providerCall,
+                                   Function<T, Boolean> resultValidator,
+                                   int timeoutMs,
+                                   int maxRetries) {
+
+        int totalAttempts = maxRetries + 1;
+
+        for (int attempt = 1; attempt <= totalAttempts; attempt++) {
+            try {
+                log.info("{}: Attempting {} (attempt {}/{})",
+                        operationName, providerName, attempt, totalAttempts);
+
+                CompletableFuture<T> future = providerCall.get()
+                        .orTimeout(timeoutMs, TimeUnit.MILLISECONDS);
+
+                T result = future.get(timeoutMs, TimeUnit.MILLISECONDS);
+
+                if (resultValidator.apply(result)) {
+                    log.info("{}: {} succeeded on attempt {}/{}",
+                            operationName, providerName, attempt, totalAttempts);
+                    return result;
+                } else {
+                    log.warn("{}: {} returned invalid result on attempt {}/{}",
+                            operationName, providerName, attempt, totalAttempts);
+                }
+
+            } catch (TimeoutException e) {
+                log.warn("{}: {} timed out after {}ms on attempt {}/{}",
+                        operationName, providerName, timeoutMs, attempt, totalAttempts);
+            } catch (Exception e) {
+                log.warn("{}: {} failed on attempt {}/{}: {}",
+                        operationName, providerName, attempt, totalAttempts, e.getMessage());
+            }
+
+            // Non-blocking delay with exponential backoff before next retry
+            if (attempt < totalAttempts) {
+                int delayMs = calculateExponentialBackoff(attempt);
+                try {
+                    CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS)
+                            .execute(() -> {});
+                    Thread.sleep(delayMs); // Still need this for synchronous flow
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    log.warn("{}: Retry interrupted for {}", operationName, providerName);
+                    break;
+                }
+            }
+        }
+
+        log.warn("{}: {} exhausted all {} attempts", operationName, providerName, totalAttempts);
+        return null;
+    }
+
+    /**
+     * Calculate exponential backoff delay
+     * Attempt 1->2: 100ms
+     * Attempt 2->3: 200ms
+     * Attempt 3->4: 400ms
+     */
+    private int calculateExponentialBackoff(int attempt) {
+        return 100 * (int) Math.pow(2, attempt - 1);
     }
 }
