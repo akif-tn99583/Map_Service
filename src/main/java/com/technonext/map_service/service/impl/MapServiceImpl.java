@@ -15,7 +15,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -83,6 +85,10 @@ public class MapServiceImpl implements MapService {
         return localMapService.getSuggestedLocations(request);
     }
 
+    /**
+     * Executes a dual fallback strategy: TN Maps (primary) → Google Maps (fallback)
+     * Each provider has configurable timeout and retry attempts
+     */
     private <T> T executeWithDualFallback(String operationName,
                                           Supplier<CompletableFuture<T>> primaryCall,
                                           Supplier<CompletableFuture<T>> fallbackCall,
@@ -93,6 +99,7 @@ public class MapServiceImpl implements MapService {
             MapServiceProperties.ProviderConfig tnMapsConfig = mapServiceProperties.getProviders().getTnMaps();
             MapServiceProperties.ProviderConfig googleMapsConfig = mapServiceProperties.getProviders().getGoogleMaps();
 
+            // Try primary provider (TN Maps) with retry logic
             if (tnMapsConfig.isEnabled()) {
                 T result = executeWithRetry(
                         operationName,
@@ -110,6 +117,7 @@ public class MapServiceImpl implements MapService {
                 log.info("{}: TN Maps is disabled, skipping to fallback", operationName);
             }
 
+            // Try fallback provider (Google Maps) with retry logic
             if (googleMapsConfig.isEnabled()) {
                 T result = executeWithRetry(
                         operationName,
@@ -136,8 +144,15 @@ public class MapServiceImpl implements MapService {
     }
 
     /**
-     * Executes a provider call with exponential backoff retry strategy
-     * Uses CompletableFuture.delayedExecutor for non-blocking delays
+     * Executes a provider call with configurable timeout and exponential backoff retry
+     *
+     * @param operationName Name of the operation (for logging)
+     * @param providerName Name of the provider (TN Maps / Google Maps)
+     * @param providerCall The actual provider call
+     * @param resultValidator Validates if result is acceptable
+     * @param timeoutMs Timeout in milliseconds for each attempt
+     * @param maxRetries Maximum number of retry attempts (0 means 1 total attempt)
+     * @return Result if successful, null if all attempts failed
      */
     private <T> T executeWithRetry(String operationName,
                                    String providerName,
@@ -158,6 +173,7 @@ public class MapServiceImpl implements MapService {
 
                 T result = future.get(timeoutMs, TimeUnit.MILLISECONDS);
 
+                // Validate result
                 if (resultValidator.apply(result)) {
                     log.info("{}: {} succeeded on attempt {}/{}",
                             operationName, providerName, attempt, totalAttempts);
@@ -175,13 +191,11 @@ public class MapServiceImpl implements MapService {
                         operationName, providerName, attempt, totalAttempts, e.getMessage());
             }
 
-            // Non-blocking delay with exponential backoff before next retry
+            // Exponential backoff delay before next retry (only if not last attempt)
             if (attempt < totalAttempts) {
                 int delayMs = calculateExponentialBackoff(attempt);
                 try {
-                    CompletableFuture.delayedExecutor(delayMs, TimeUnit.MILLISECONDS)
-                            .execute(() -> {});
-                    Thread.sleep(delayMs); // Still need this for synchronous flow
+                    Thread.sleep(delayMs);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     log.warn("{}: Retry interrupted for {}", operationName, providerName);
@@ -196,9 +210,9 @@ public class MapServiceImpl implements MapService {
 
     /**
      * Calculate exponential backoff delay
-     * Attempt 1->2: 100ms
-     * Attempt 2->3: 200ms
-     * Attempt 3->4: 400ms
+     * Attempt 1→2: 100ms
+     * Attempt 2→3: 200ms
+     * Attempt 3→4: 400ms
      */
     private int calculateExponentialBackoff(int attempt) {
         return 100 * (int) Math.pow(2, attempt - 1);
