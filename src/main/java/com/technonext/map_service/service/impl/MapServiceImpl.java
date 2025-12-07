@@ -53,7 +53,8 @@ public class MapServiceImpl implements MapService {
                 "Geocode",
                 () -> tnMapService.geocode(request),
                 () -> googleMapService.geocode(request),
-                res -> res != null && res.size() >= request.getLimit()
+                Objects::nonNull
+//                res -> res != null && res.size() >= request.getLimit()
         );
 
         if (results != null && !results.isEmpty()) {
