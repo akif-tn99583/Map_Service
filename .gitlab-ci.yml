@@ -18,11 +18,28 @@ variables:
   GIT_STRATEGY: clone
 
 stages:
+  - sonarqube_scan
   - build_dev
   - push_dev
   - update_manifest_dev
   - build_stage
   - push_stage
+
+
+sonarqube_scan:
+  stage: sonarqube_scan
+  tags:
+    - px-rideshare-build-server       # your shell executor runner tag
+  script:
+    - echo "Running SonarQube scan..."
+       # IMPORTANT: change to your project folder
+    - export SONAR_HOST_URL="$SONAR_HOST_URL"
+    - export SONAR_TOKEN="$SONAR_TOKEN"
+    - ./gradlew clean build -x test
+    - ./gradlew sonar --info
+  only:
+    - dev
+  allow_failure: true
 
 build_dev:
   stage: build_dev
