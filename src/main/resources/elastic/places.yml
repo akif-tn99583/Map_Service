@@ -1,0 +1,49 @@
+# PUT /places
+{
+  "settings": {
+    "number_of_shards": 3,
+    "number_of_replicas": 1,
+    "analysis": {
+      "analyzer": {
+        "lowercase_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [ "lowercase" ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "placeId": {
+        "type": "text",
+      },
+      "name": {
+        "type": "text",
+        "analyzer": "lowercase_analyzer",
+        "search_analyzer": "lowercase_analyzer",
+      },
+      "address": {
+        "type": "text",
+        "analyzer": "lowercase_analyzer",
+        "search_analyzer": "lowercase_analyzer"
+      },
+      "suggest": {
+        "type": "search_as_you_type",
+        "analyzer": "lowercase_analyzer"
+      },
+      "location": {
+        "type": "geo_point"
+      },
+      "categories" : {
+        "type": "keyword"
+      },
+      "source": {
+        "type": "keyword"
+      },
+      "popularity": {
+        "type": "integer"
+      }
+    }
+  }
+}
