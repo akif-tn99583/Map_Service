@@ -76,3 +76,18 @@ spring:
     connection:
       connect-timeout: 10s
       init-query-timeout: 5s
+
+  elasticsearch:
+    uris: "${ELASTIC_SEARCH_URI:http://localhost:9200}"
+    username: "${ELASTIC_USERNAME:}"
+    password: "${ELASTIC_PASSWORD:}"
+    max-total-connection: "${ES_CLIENT_MAX_TOTAL_CONNECTION:10}"
+    max-connection-per-route: "${ES_CLIENT_MAX_CONNECTION_PER_ROUTE:5}"
+    connection-time-to-live: "${CONNECTION_TIME_TO_LIVE:60}"
+    connect-timeout: "${CONNECT_TIMEOUT:5000}"
+    socket-timeout: "${SOCKET_TIMEOUT:30000}"
+    connection-request-timeout: "${CONNECTION_REQUEST_TIMEOUT:10000}"
+    # Optional for internal/self-signed certs
+    truststore-path: "${TRUSTSTORE_PATH:}"
+    truststore-password: "${TRUSTSTORE_PASSWORD:}"
+
