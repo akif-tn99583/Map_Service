@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.elasticsearch.client.elc.ElasticsearchClients;
 import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.repository.config.EnableElasticsearchRepositories;
 
 import javax.net.ssl.SSLContext;
 import java.io.File;
@@ -27,6 +28,9 @@ import java.util.concurrent.TimeUnit;
 @Configuration
 @EnableConfigurationProperties
 @RequiredArgsConstructor
+@EnableElasticsearchRepositories(
+        basePackages = {"com.technonext.map_service.repository.elastic"}
+)
 public class ElasticSearchConfig {
     private final ElasticsearchProperties elasticsearchProperties;
 
