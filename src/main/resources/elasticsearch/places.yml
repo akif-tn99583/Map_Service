@@ -35,7 +35,10 @@
       "location": {
         "type": "geo_point"
       },
-      "categories" : {
+      "categories": {
+        "type": "keyword"
+      },
+      "language": {
         "type": "keyword"
       },
       "source": {
