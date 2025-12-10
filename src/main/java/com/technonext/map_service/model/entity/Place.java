@@ -19,7 +19,7 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(indexName = "places")
+@Document(indexName = "places", createIndex = false)
 public class Place {
 
     @Id
