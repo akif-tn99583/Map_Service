@@ -7,12 +7,9 @@ import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
 import com.technonext.map_service.model.entity.MapLocations;
-import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.enums.PlaceCategory;
-import com.technonext.map_service.model.params.PlaceSearchParams;
 import com.technonext.map_service.repository.GeoCodingRepository;
 import com.technonext.map_service.repository.MapLocationsRepository;
-import com.technonext.map_service.repository.elastic.PlaceRepository;
 import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.DateTimeUtils;
@@ -21,6 +18,7 @@ import io.netty.util.internal.StringUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
@@ -38,14 +36,13 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     private final GeoCodingRepository geoCodingRepository;
     private final H3Service h3Service;
     private final MapLocationsRepository mapLocationsRepository;
-    private final PlaceRepository placeRepository;
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
         return CompletableFuture.supplyAsync(() -> {
-            List<LocationMarker> results = placeRepository.searchPlaces(PlaceSearchParams.builder().build())
+            List<LocationMarker> results = geoCodingRepository.findAllByNameStartingWithIgnoringCase(request.getQuery(), Limit.of(request.getLimit()))
                     .stream()
-                    .map(this::getLocationMarker)
+                    .map(LocationMarker::new)
                     .toList();
 
             if (results.isEmpty()) {
@@ -163,17 +160,5 @@ public class LocalDbMapServiceImpl implements LocalMapService {
         return marker.getCategory().stream()
                 .map(PlaceCategory::name)
                 .collect(Collectors.toList());
-    }
-
-    private LocationMarker getLocationMarker(Place place) {
-        return LocationMarker.builder()
-                .placeId(place.getId())
-                .lat(place.getLocation().getLat())
-                .lng(place.getLocation().getLon())
-                .category(place.getCategories())
-                .source(place.getSource())
-                .address(place.getAddress())
-                .name(place.getName())
-                .build();
     }
 }

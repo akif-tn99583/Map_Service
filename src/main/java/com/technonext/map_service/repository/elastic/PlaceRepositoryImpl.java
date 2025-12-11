@@ -9,11 +9,13 @@ import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -69,8 +71,47 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                         )
                         .distanceType(GeoDistanceType.Arc)
                         .distance(ApplicationConstants.GEOCODE_SEARCH_DEFAULT_RADIUS)
+                        .field("location")
         )._toQuery());
 
         return queries;
+    }
+
+    @Override
+    public Optional<Place> findPlaceByLocation(GeoPoint location, double radiusInKm) {
+        GeoLocation geoLocation = GeoLocation.of(gl -> gl.latlon(
+                ll -> ll.lat(location.getLat())
+                        .lon(location.getLon())
+        ));
+
+        Query geoDistanceQuery = GeoDistanceQuery.of(gdq -> gdq.distance(radiusInKm + "km")
+                .location(geoLocation)
+                .field("location")
+        )._toQuery();
+
+        DecayFunction decayFunction = DecayFunction.of(df -> df.geo(
+                gdf -> gdf.field("location")
+                        .placement(p -> p.origin(geoLocation)
+                                .decay(ApplicationConstants.DECAY_RATE)
+                                .scale(ApplicationConstants.SCALE_RADIUS_IN_KM)
+                                .offset(ApplicationConstants.DECAY_OFFSET))
+        ));
+
+        Query query = FunctionScoreQuery.of(fsq -> fsq.query(geoDistanceQuery)
+                .functions(f -> f.gauss(decayFunction))
+                .scoreMode(FunctionScoreMode.Multiply)
+                .boostMode(FunctionBoostMode.Multiply))._toQuery();
+
+        try {
+            return elasticsearchClient.search(s -> s.index("places").query(query)
+                            .size(1), Place.class)
+                    .hits()
+                    .hits()
+                    .stream()
+                    .findFirst()
+                    .map(Hit::source);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

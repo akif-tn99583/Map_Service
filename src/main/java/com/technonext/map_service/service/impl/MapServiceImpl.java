@@ -12,6 +12,7 @@ import com.technonext.map_service.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -29,10 +30,16 @@ public class MapServiceImpl implements MapService {
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
     private final LocalMapService localMapService;
+    private final PlaceService placeService;
     private final MapServiceProperties mapServiceProperties;
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
+        LocationMarker localData = placeService.getPlaceByLocation(request);
+        if (localData != null) {
+            return localData;
+        }
+
         LocationMarker results = executeWithDualFallback(
                 "Reverse geocode",
                 () -> tnMapService.reverseGeocode(request),
@@ -49,6 +56,11 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
+        List<LocationMarker> localData = placeService.searchPlaces(request);
+        if (!CollectionUtils.isEmpty(localData)) {
+            return localData;
+        }
+
         List<LocationMarker> results = executeWithDualFallback(
                 "Geocode",
                 () -> tnMapService.geocode(request),
