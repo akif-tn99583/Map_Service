@@ -16,12 +16,12 @@
   "mappings": {
     "properties": {
       "placeId": {
-        "type": "text",
+        "type": "text"
       },
       "name": {
         "type": "text",
         "analyzer": "lowercase_analyzer",
-        "search_analyzer": "lowercase_analyzer",
+        "search_analyzer": "lowercase_analyzer"
       },
       "address": {
         "type": "text",
@@ -35,7 +35,10 @@
       "location": {
         "type": "geo_point"
       },
-      "categories" : {
+      "categories": {
+        "type": "keyword"
+      },
+      "language": {
         "type": "keyword"
       },
       "source": {
