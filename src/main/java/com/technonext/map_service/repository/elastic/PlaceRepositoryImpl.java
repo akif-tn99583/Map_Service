@@ -9,11 +9,13 @@ import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,9 +28,11 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
     public List<Place> searchPlaces(PlaceSearchParams searchParams) {
         List<Query> filterQueries = getGeoFilterQuery(searchParams.getLatitude(), searchParams.getLongitude());
 
-        Query query = BoolQuery.of(b -> b.should(getShouldQuery(searchParams.getTerm()))
-                .filter(filterQueries)
-                .minimumShouldMatch("1"))._toQuery();
+        Query query = BoolQuery.of(
+                b -> b.should(getShouldQuery(searchParams.getTerm()))
+                        .filter(filterQueries)
+                        .minimumShouldMatch("1")
+        )._toQuery();
         Query scoreQuery = FunctionScoreQuery.of(fsq -> fsq.boostMode(FunctionBoostMode.Multiply)
                 .query(query)
                 .functions(FunctionScore.of(fs -> fs.fieldValueFactor(
@@ -39,7 +43,11 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                 ))))._toQuery();
 
         try {
-            return elasticsearchClient.search(s -> s.index("places").query(scoreQuery), Place.class)
+            return elasticsearchClient.search(
+                            s -> s.index("places")
+                                    .query(scoreQuery)
+                                    .size(searchParams.getLimit()),
+                            Place.class)
                     .hits()
                     .hits()
                     .stream()
@@ -51,14 +59,19 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
     }
 
     private List<Query> getShouldQuery(String term) {
+        if (StringUtils.isBlank(term)) {
+            return Collections.emptyList();
+        }
         List<Query> queries = new ArrayList<>();
         queries.add(MultiMatchQuery.of(t -> t.fields("suggest^2")
                 .query(term)
-                .type(TextQueryType.BoolPrefix))._toQuery());
+                .type(TextQueryType.BoolPrefix)
+                .slop(10))._toQuery());
 
         queries.add(MultiMatchQuery.of(t -> t.fields("name^0.5", "address^0.3")
                         .query(term)
-                        .fuzziness("AUTO"))
+                        .fuzziness("AUTO")
+                )
                 ._toQuery());
         return queries;
     }

@@ -5,10 +5,24 @@
     "number_of_replicas": 1,
     "analysis": {
       "analyzer": {
+        "analyzer": {
+          "ngram_analyzer": {
+            "tokenizer": "ngram_tokenizer",
+            "filter": [ "lowercase" ]
+          }
+        },
         "lowercase_analyzer": {
           "type": "custom",
           "tokenizer": "standard",
           "filter": [ "lowercase" ]
+        }
+      },
+      "tokenizer": {
+        "ngram_tokenizer": {
+          "type": "ngram",
+          "min_gram": 3,
+          "max_gram": 10,
+          "token_chars": [ "letter", "digit" ]
         }
       }
     }
@@ -20,7 +34,7 @@
       },
       "name": {
         "type": "text",
-        "analyzer": "lowercase_analyzer",
+        "analyzer": "ngram_analyzer",
         "search_analyzer": "lowercase_analyzer"
       },
       "address": {

@@ -19,5 +19,5 @@ public class PlaceSearchParams {
     private String language = "en";
 
     @Builder.Default
-    private Integer limit = 1;
+    private Integer limit = 5;
 }

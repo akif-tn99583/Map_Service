@@ -26,16 +26,16 @@ public class Place {
     @Id
     private String id;
 
-    @Field(type =  FieldType.Date, format = {DateFormat.date_hour_minute_second})
+    @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
     private LocalDateTime createdAt;
 
-    @Field(type =  FieldType.Date, format = {DateFormat.date_hour_minute_second})
+    @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
     private LocalDateTime updatedAt;
 
     @Field(type = FieldType.Text)
     private String placeId;
 
-    @Field(type = FieldType.Text, analyzer = "lowercase_analyzer", searchAnalyzer = "lowercase_analyzer")
+    @Field(type = FieldType.Text, analyzer = "ngram_analyzer", searchAnalyzer = "lowercase_analyzer")
     private String name;
 
     @Field(type = FieldType.Text, analyzer = "lowercase_analyzer", searchAnalyzer = "lowercase_analyzer")
