@@ -26,20 +26,14 @@ public class PlaceServiceImpl implements PlaceService {
     private final MapProviderConfig config;
 
     @Override
-    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
+    public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchParams params) {
         if (!config.getLocalDb().isGeocode()) {
             log.info("Local DB is disabled for geocode");
             return CompletableFuture.failedFuture(new ServiceException("Local DB disabled"));
         }
 
         return CompletableFuture.supplyAsync(() -> {
-            List<LocationMarker> results = placeRepository.searchPlaces(PlaceSearchParams.builder()
-                            .limit(request.getLimit())
-                            .term(request.getQuery())
-                            .language(request.getLanguage())
-                            .latitude(request.getLat())
-                            .longitude(request.getLon())
-                            .build())
+            List<LocationMarker> results = placeRepository.searchPlaces(params)
                     .stream()
                     .map(this::getLocationMarker)
                     .toList();
@@ -53,19 +47,13 @@ public class PlaceServiceImpl implements PlaceService {
     }
 
     @Override
-    public List<LocationMarker> searchPlaces(PlaceSearchRequest request) {
+    public List<LocationMarker> searchPlaces(PlaceSearchParams params) {
         if (!config.getLocalDb().isGeocode()) {
             log.info("Local DB is not configured for geocode");
             return Collections.emptyList();
         }
 
-        List<LocationMarker> results = placeRepository.searchPlaces(PlaceSearchParams.builder()
-                        .limit(request.getLimit())
-                        .term(request.getQuery())
-                        .language(request.getLanguage())
-                        .latitude(request.getLat())
-                        .longitude(request.getLon())
-                        .build())
+        List<LocationMarker> results = placeRepository.searchPlaces(params)
                 .stream()
                 .map(this::getLocationMarker)
                 .toList();

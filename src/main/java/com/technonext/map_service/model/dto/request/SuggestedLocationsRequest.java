@@ -1,12 +1,11 @@
 package com.technonext.map_service.model.dto.request;
 
+import com.technonext.map_service.model.params.PlaceSearchParams;
 import jakarta.validation.constraints.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class SuggestedLocationsRequest {
@@ -23,4 +22,14 @@ public class SuggestedLocationsRequest {
     @Min(value = 1, message = "Limit must be at least 1")
     @Max(value = 5, message = "Limit cannot exceed 5")
     private Integer limit = 5;
+
+    private String language = "en";
+    public PlaceSearchParams toPlaceSearchParams() {
+        return PlaceSearchParams.builder()
+                .longitude(lon)
+                .latitude(lat)
+                .language(language)
+                .limit(limit)
+                .build();
+    }
 }

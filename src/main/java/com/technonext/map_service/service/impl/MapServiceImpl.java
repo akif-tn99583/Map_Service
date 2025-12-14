@@ -79,23 +79,48 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        List<LocationMarker> localData = placeService.searchPlaces(request);
-        if (!CollectionUtils.isEmpty(localData)) {
-            return localData;
-        }
+//        List<LocationMarker> localData = placeService.searchPlaces(request);
+//        if (!CollectionUtils.isEmpty(localData)) {
+//            return localData;
+//        }
+//
+//        List<LocationMarker> results = executeWithDualFallback(
+//                "Geocode",
+//                () -> tnMapService.geocode(request),
+//                () -> googleMapService.geocode(request),
+//                res -> res != null && res.size() >= request.getLimit()
+//        );
+//
+//        if (results != null && !results.isEmpty()) {
+//            localMapService.writeToLocalDbAsync(results);
+//        }
+//
+//        return results;
 
-        List<LocationMarker> results = executeWithDualFallback(
-                "Geocode",
-                () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request),
-                res -> res != null && res.size() >= request.getLimit()
+        ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
+                "Reverse geocode",
+                ServiceCallWithInfo.of(
+                        ServiceCallType.LOCAL_CACHE,
+                        () -> placeService.geocode(request.toPlaceSearchParams()),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.TN_MAP,
+                        () -> tnMapService.geocode(request),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.GOOGLE_MAP,
+                        () -> googleMapService.geocode(request),
+                        null,
+                        Objects::nonNull)
         );
 
-        if (results != null && !results.isEmpty()) {
-            localMapService.writeToLocalDbAsync(results);
+        if (resultWrapper.isSaveInLocal()) {
+            localMapService.writeToLocalDbAsync(resultWrapper.getResult());
         }
 
-        return results;
+        return resultWrapper.getResult();
     }
 
     @Override
@@ -117,7 +142,8 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
         log.info("Getting suggested locations near lat={}, lon={} with limit={}",
                 request.getLat(), request.getLon(), request.getLimit());
-        return localMapService.getSuggestedLocations(request);
+//        return localMapService.getSuggestedLocations(request);
+        return placeService.searchPlaces(request.toPlaceSearchParams());
     }
 
     /**
