@@ -23,7 +23,9 @@ public class SuggestedLocationsRequest {
     @Max(value = 5, message = "Limit cannot exceed 5")
     private Integer limit = 5;
 
+    @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code")
     private String language = "en";
+
     public PlaceSearchParams toPlaceSearchParams() {
         return PlaceSearchParams.builder()
                 .longitude(lon)

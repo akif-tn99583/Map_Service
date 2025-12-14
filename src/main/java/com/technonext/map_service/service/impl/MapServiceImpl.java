@@ -285,7 +285,7 @@ public class MapServiceImpl implements MapService {
             throw new ServiceException("No service calls is configured for " + operationName);
         }
 
-        log.info("Starting operation: {}", operationName);
+        log.debug("Starting operation: {}", operationName);
         for (ServiceCallWithInfo<T> serviceCall : serviceCalls) {
             ServiceCallType serviceCallType = serviceCall.getServiceCallType();
             try {
@@ -302,6 +302,7 @@ public class MapServiceImpl implements MapService {
                         );
 
                         if (result != null) {
+                            log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
                             return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
                         }
                     } else {
@@ -310,7 +311,7 @@ public class MapServiceImpl implements MapService {
                 } else {
                     T result = serviceCall.getServiceCallSupplier().get().get(5,  TimeUnit.SECONDS);
                     if (result != null && serviceCall.resultValidator.apply(result)) {
-                        log.debug("Data found with ");
+                        log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
                         return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
                     }
                 }
