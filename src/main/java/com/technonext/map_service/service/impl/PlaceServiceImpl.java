@@ -53,16 +53,10 @@ public class PlaceServiceImpl implements PlaceService {
             return Collections.emptyList();
         }
 
-        List<LocationMarker> results = placeRepository.searchPlaces(params)
+        return placeRepository.searchPlaces(params)
                 .stream()
                 .map(this::getLocationMarker)
                 .toList();
-
-//        if (results.isEmpty()) {
-//            throw new ServiceException("No data found in local DB", null);
-//        }
-
-        return results;
     }
 
     @Override
