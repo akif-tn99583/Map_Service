@@ -21,6 +21,8 @@ public class MapLocations {
     private BigDecimal longitude;
     private BigDecimal latitude;
     private String address;
+    private String name;
+    private String language;
 
     @Column("created_at")
     private Instant createdAt;

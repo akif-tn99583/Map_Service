@@ -1,0 +1,24 @@
+package com.technonext.map_service.controller;
+
+import com.technonext.map_service.common.constant.AppRoutes;
+import com.technonext.map_service.service.DataManagementService;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping(AppRoutes.DataManageController.DATA_MANAGE_URL)
+@Tag(name = "Data Manage API", description = "Endpoints for data maintenance")
+public class DataManagementController {
+    private final DataManagementService dataManagementService;
+
+    @PutMapping(AppRoutes.DataManageController.MIGRATE_PLACES)
+    public ResponseEntity<String> migratePlaces() {
+        dataManagementService.migrateMapLocationsToElastic();
+        return ResponseEntity.ok("Places Migration started");
+    }
+}

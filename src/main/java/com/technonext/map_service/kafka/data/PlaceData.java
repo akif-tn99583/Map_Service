@@ -15,7 +15,6 @@ public class PlaceData {
     private String placeId;
     private String name;
     private String address;
-    private String suggest;
     @Builder.Default
     private String language = "en";
     private List<PlaceCategory> categories;

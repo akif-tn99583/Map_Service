@@ -9,7 +9,7 @@ import com.technonext.map_service.model.entity.GeoCoding;
 import com.technonext.map_service.model.entity.MapLocations;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.repository.GeoCodingRepository;
-import com.technonext.map_service.repository.MapLocationsRepository;
+import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
 import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.DateTimeUtils;
@@ -153,6 +153,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .updatedAt(creationTime)
                 .h3CellIndex(h3Service.getCellIndexFromLatLon(marker.getLat(), marker.getLng()))
                 .weekOfYear(DateTimeUtils.getWeekOfYear(creationTime))
+                .name(marker.getName())
                 .build();
     }
 

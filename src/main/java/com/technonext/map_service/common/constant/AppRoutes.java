@@ -24,4 +24,10 @@ public class AppRoutes {
         public static final String ROOT_URL = API_BASE + "/analytics";
         public static final String TRIP_EVENT = "/trip-event";
     }
+
+    public static class DataManageController {
+        public static final String DATA_MANAGE_URL = API_BASE + "/manage";
+        private static final String MIGRATE = "migrate";
+        public static final String MIGRATE_PLACES = MIGRATE +  "/places";
+    }
 }
