@@ -60,6 +60,9 @@
       },
       "popularity": {
         "type": "integer"
+      },
+      "h3CellIndexRes13": {
+        "type": "keyword"
       }
     }
   }

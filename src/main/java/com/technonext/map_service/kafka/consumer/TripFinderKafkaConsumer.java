@@ -1,4 +1,4 @@
-package com.technonext.map_service.consumer;
+package com.technonext.map_service.kafka.consumer;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,7 +25,7 @@ public class TripFinderKafkaConsumer {
     private final LocalMapService localMapService;
 
 
-    @KafkaListener(topics = "trip-finder-user-topic")
+    @KafkaListener(topics = "${spring.kafka.topics.trip-finder-user.name}")
     public void handleMessage(String tripSearch) throws JsonProcessingException {
         log.info("Received trip search: {}", tripSearch);
         TripSearchRequestDTO tripSearchDto = objectMapper.readValue(tripSearch, TripSearchRequestDTO.class);

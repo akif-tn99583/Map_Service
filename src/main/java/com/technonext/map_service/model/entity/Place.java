@@ -12,6 +12,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.*;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,10 +28,10 @@ public class Place {
     private String id;
 
     @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @Field(type = FieldType.Text)
     private String placeId;
@@ -44,6 +45,9 @@ public class Place {
     @Field(type = FieldType.Search_As_You_Type, analyzer = "lowercase_analyzer")
     private String suggest;
 
+    /**
+     * this field will be removed after language localization is implemented
+     */
     @Field(type = FieldType.Keyword)
     private String language = "en";
 
@@ -58,4 +62,15 @@ public class Place {
 
     @Field(type = FieldType.Integer)
     private Integer popularity;
+
+    @Field(type = FieldType.Keyword)
+    private String h3CellIndexRes13;
+
+    public Place(String placeId) {
+        this.placeId = placeId;
+    }
+
+    public boolean isPersisted() {
+        return id != null;
+    }
 }
