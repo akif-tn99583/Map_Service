@@ -14,11 +14,17 @@ import com.technonext.map_service.service.DataManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 
 @Slf4j
 @Service
@@ -33,16 +39,48 @@ public class DataManagementServiceImpl implements DataManagementService {
 
     @Override
     public void migrateMapLocationsToElastic() {
+        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
+        BiFunction<Instant, Pageable, Slice<MapLocations>> dataProvider = lastCompletedTask.
+                <BiFunction<Instant, Pageable, Slice<MapLocations>>>map(
+                        migrationTask ->
+                                (endTime, pageable) -> mapLocationsRepository.findAllByCreatedAtBetween(migrationTask.getCompletedAt(), endTime, pageable)
+        ).orElseGet(() -> mapLocationsRepository::findAllByCreatedAtLessThan);
+        var task = createMigrationTask(MigrationType.PLACES);
+        CompletableFuture.runAsync(() -> {
+            doMigrateMapLocationsToElastic(dataProvider);
+        }).whenComplete((result, error) -> {
+            if (Objects.nonNull(error)) {
+                log.error("Error while migrating Whole Map Locations to Elastic", error);
+                failMigrationTask(task, error.getMessage());
+            } else {
+                completeMigrationTask(task);
+            }
+        });
+
+        completeMigrationTask(task);
+    }
+
+    @Override
+    public void migrateWholeMapLocationsToElastic() {
+        var task = createMigrationTask(MigrationType.PLACES);
+        CompletableFuture.runAsync(() -> {
+            doMigrateMapLocationsToElastic(mapLocationsRepository::findAllByCreatedAtLessThan);
+        }).whenComplete((result, error) -> {
+           if (Objects.nonNull(error)) {
+               log.error("Error while migrating Whole Map Locations to Elastic", error);
+               failMigrationTask(task, error.getMessage());
+           } else {
+               completeMigrationTask(task);
+           }
+        });
+    }
+
+    protected void doMigrateMapLocationsToElastic(BiFunction<Instant, Pageable, Slice<MapLocations>> dataProvider) {
+        Slice<MapLocations> page;
         var currentTime = Instant.now();
         Pageable pageable = PageRequest.of(0, 10, Sort.by("placeId").ascending());
-        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
-        var task = createMigrationTask(MigrationType.PLACES);
-
-        Slice<MapLocations> page;
         do {
-            page = lastCompletedTask.isPresent()
-                    ? mapLocationsRepository.findAllByCreatedAtBetween(lastCompletedTask.get().getCompletedAt(), currentTime, pageable)
-                    : mapLocationsRepository.findAllByCreatedAtLessThan(currentTime, pageable);
+            page = dataProvider.apply(currentTime, pageable);
             kafkaProducer.send(placesTopic, page.stream()
                     .map(mapLocations -> PlaceData.builder()
                             .name(mapLocations.getName())
@@ -58,8 +96,6 @@ public class DataManagementServiceImpl implements DataManagementService {
                     ).toList());
             pageable = pageable.next();
         } while (page.hasNext());
-
-        completeMigrationTask(task);
     }
 
     @Transactional
@@ -75,6 +111,13 @@ public class DataManagementServiceImpl implements DataManagementService {
     protected void completeMigrationTask(MigrationTask migrationTask) {
         migrationTask.setCompletedAt(Instant.now());
         migrationTask.setStatus(TaskStatus.COMPLETED);
+        migrationTaskRepository.save(migrationTask);
+    }
+
+    @Transactional
+    protected void failMigrationTask(MigrationTask migrationTask, String failReason) {
+        migrationTask.setFailReason(failReason);
+        migrationTask.setStatus(TaskStatus.FAILED);
         migrationTaskRepository.save(migrationTask);
     }
 }

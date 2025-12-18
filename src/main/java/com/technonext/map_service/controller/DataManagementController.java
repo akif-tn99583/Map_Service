@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -17,8 +18,13 @@ public class DataManagementController {
     private final DataManagementService dataManagementService;
 
     @PutMapping(AppRoutes.DataManageController.MIGRATE_PLACES)
-    public ResponseEntity<String> migratePlaces() {
-        dataManagementService.migrateMapLocationsToElastic();
+    public ResponseEntity<String> migratePlaces(@RequestParam(required = false) Boolean whole) {
+        if (Boolean.TRUE.equals(whole)) {
+            dataManagementService.migrateWholeMapLocationsToElastic();
+        } else {
+            dataManagementService.migrateMapLocationsToElastic();
+        }
+
         return ResponseEntity.ok("Places Migration started");
     }
 }
