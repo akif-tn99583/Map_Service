@@ -2,6 +2,7 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.kafka.data.PlaceData;
 import com.technonext.map_service.kafka.producer.KafkaProducer;
+import com.technonext.map_service.kafka.utils.PlacesKafkaProduceHelper;
 import com.technonext.map_service.model.entity.MapLocations;
 import com.technonext.map_service.model.entity.MigrationTask;
 import com.technonext.map_service.model.enums.MigrationType;
@@ -35,10 +36,7 @@ import java.util.stream.Collectors;
 public class DataManagementServiceImpl implements DataManagementService {
     private final MapLocationsRepository mapLocationsRepository;
     private final MigrationTaskRepository migrationTaskRepository;
-    private final KafkaProducer kafkaProducer;
-
-    @Value("${spring.kafka.topics.places.name}")
-    private String placesTopic;
+    private final PlacesKafkaProduceHelper placesKafkaProduceHelper;
 
     @Override
     public void migrateMapLocationsToElastic() {
@@ -105,29 +103,15 @@ public class DataManagementServiceImpl implements DataManagementService {
     }
 
     protected void doMigrateMapLocationsToElastic(Function<Pageable, Slice<MapLocations>> mapLocationsProvider) {
-        Slice<MapLocations> page;
+        Slice<MapLocations> mapLocations;
         Pageable pageable = PageRequest.of(0, 10);
         do {
-            page = mapLocationsProvider.apply(pageable);
-            if (!page.isEmpty()) {
-                kafkaProducer.send(placesTopic, page.stream()
-                        .map(mapLocations -> PlaceData.builder()
-                                .name(mapLocations.getName())
-                                .address(mapLocations.getAddress())
-                                .latitude(mapLocations.getLatitude().doubleValue())
-                                .longitude(mapLocations.getLongitude().doubleValue())
-                                .placeId(mapLocations.getPlaceId())
-                                .source(PlaceSource.valueOf(mapLocations.getSource()))
-                                .categories(mapLocations.getCategories().stream().map(PlaceCategory::valueOf).toList())
-                                .h3CellIndexRes13(mapLocations.getH3CellIndex())
-                                .language(mapLocations.getLanguage())
-                                .build()
-                        ).toList());
+            mapLocations = mapLocationsProvider.apply(pageable);
+            placesKafkaProduceHelper.producePlacesKafkaMessage(mapLocations.getContent());
+            if (mapLocations.hasNext()) {
+                pageable = mapLocations.nextPageable();
             }
-            if (page.hasNext()) {
-                pageable = page.nextPageable();
-            }
-        } while (page.hasNext());
+        } while (mapLocations.hasNext());
     }
 
     @Transactional
