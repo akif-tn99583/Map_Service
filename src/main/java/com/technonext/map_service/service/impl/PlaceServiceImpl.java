@@ -80,7 +80,7 @@ public class PlaceServiceImpl implements PlaceService {
 
     @Override
     public LocationMarker getPlaceByLocation(ReverseGeocodeRequest request) {
-        if (!config.getLocalDb().isGeocode()) {
+        if (!config.getLocalDb().isReverseGeocode()) {
             log.info("Local DB is not configured for reverse-geocode");
             return null;
         }
