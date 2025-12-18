@@ -120,7 +120,7 @@ public class PlaceServiceImpl implements PlaceService {
             Place place = existingPlaceMap.getOrDefault(placeData.getPlaceId(), new Place(placeData.getPlaceId()));
             place.setName(placeData.getName());
             place.setAddress(placeData.getAddress());
-            place.setSuggest(placeData.getSuggest());
+            place.setSuggest(placeData.getName());
             place.setLocation(new GeoPoint(placeData.getLatitude(), placeData.getLongitude()));
             place.setCategories(placeData.getCategories());
             place.setSource(placeData.getSource());

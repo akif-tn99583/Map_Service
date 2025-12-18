@@ -65,8 +65,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         List<Query> queries = new ArrayList<>();
         queries.add(MultiMatchQuery.of(t -> t.fields("suggest^2")
                 .query(term)
-                .type(TextQueryType.BoolPrefix)
-                .slop(10))._toQuery());
+                .type(TextQueryType.BoolPrefix))._toQuery());
 
         queries.add(MultiMatchQuery.of(t -> t.fields("name^0.5", "address^0.3")
                         .query(term)

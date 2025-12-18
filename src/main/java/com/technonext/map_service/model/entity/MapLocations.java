@@ -3,6 +3,7 @@ package com.technonext.map_service.model.entity;
 import lombok.*;
 import org.springframework.data.cassandra.core.cql.PrimaryKeyType;
 import org.springframework.data.cassandra.core.mapping.Column;
+import org.springframework.data.cassandra.core.mapping.PrimaryKey;
 import org.springframework.data.cassandra.core.mapping.PrimaryKeyColumn;
 import org.springframework.data.cassandra.core.mapping.Table;
 
@@ -24,13 +25,13 @@ public class MapLocations {
     private String name;
     private String language;
 
-    @Column("created_at")
+    @PrimaryKeyColumn(name = "created_at", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
     private Instant createdAt;
 
     @PrimaryKeyColumn(name = "week_of_year", ordinal = 1, type = PrimaryKeyType.PARTITIONED)
     private long weekOfYear;
 
-    @PrimaryKeyColumn(name = "h3_cell_index", ordinal = 2, type = PrimaryKeyType.CLUSTERED)
+    @PrimaryKeyColumn(name = "h3_cell_index", ordinal = 3, type = PrimaryKeyType.CLUSTERED)
     private String h3CellIndex;
 
     @Column("given_place_id")

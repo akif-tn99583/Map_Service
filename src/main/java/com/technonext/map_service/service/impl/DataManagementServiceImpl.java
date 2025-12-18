@@ -11,20 +11,23 @@ import com.technonext.map_service.model.enums.TaskStatus;
 import com.technonext.map_service.repository.MigrationTaskRepository;
 import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
 import com.technonext.map_service.service.DataManagementService;
+import com.technonext.map_service.util.DateTimeUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -40,14 +43,9 @@ public class DataManagementServiceImpl implements DataManagementService {
     @Override
     public void migrateMapLocationsToElastic() {
         var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
-        BiFunction<Instant, Pageable, Slice<MapLocations>> dataProvider = lastCompletedTask.
-                <BiFunction<Instant, Pageable, Slice<MapLocations>>>map(
-                        migrationTask ->
-                                (endTime, pageable) -> mapLocationsRepository.findAllByCreatedAtBetween(migrationTask.getCompletedAt(), endTime, pageable)
-        ).orElseGet(() -> mapLocationsRepository::findAllByCreatedAtLessThan);
         var task = createMigrationTask(MigrationType.PLACES);
         CompletableFuture.runAsync(() -> {
-            doMigrateMapLocationsToElastic(dataProvider);
+            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getCompletedAt).orElse(null), Instant.now());
         }).whenComplete((result, error) -> {
             if (Objects.nonNull(error)) {
                 log.error("Error while migrating Whole Map Locations to Elastic", error);
@@ -56,45 +54,79 @@ public class DataManagementServiceImpl implements DataManagementService {
                 completeMigrationTask(task);
             }
         });
-
-        completeMigrationTask(task);
     }
 
     @Override
     public void migrateWholeMapLocationsToElastic() {
         var task = createMigrationTask(MigrationType.PLACES);
-        CompletableFuture.runAsync(() -> {
-            doMigrateMapLocationsToElastic(mapLocationsRepository::findAllByCreatedAtLessThan);
-        }).whenComplete((result, error) -> {
-           if (Objects.nonNull(error)) {
-               log.error("Error while migrating Whole Map Locations to Elastic", error);
-               failMigrationTask(task, error.getMessage());
-           } else {
-               completeMigrationTask(task);
-           }
-        });
+        CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(null, Instant.now()))
+                .whenComplete((result, error) -> {
+                    if (Objects.nonNull(error)) {
+                        log.error("Error while migrating Whole Map Locations to Elastic", error);
+                        failMigrationTask(task, error.getMessage());
+                    } else {
+                        completeMigrationTask(task);
+                    }
+                });
     }
 
-    protected void doMigrateMapLocationsToElastic(BiFunction<Instant, Pageable, Slice<MapLocations>> dataProvider) {
+    protected void doMigrateMapLocationsToElastic(Instant startTime, Instant endTime) {
+        var startWeek = startTime != null ? DateTimeUtils.getWeekOfYearPartitionValue(startTime) : null;
+        var endWeek = endTime != null ? DateTimeUtils.getWeekOfYearPartitionValue(endTime) : null;
+        var weekOfYearsToProcess = mapLocationsRepository.findAllDistinctWeekOfYear()
+                .stream()
+                .filter(x -> (startWeek == null || x >= startWeek) && (endWeek == null || x <= endWeek))
+                .collect(Collectors.toList());
+        List<CompletableFuture<Void>> tasks = new ArrayList<>();
+        if (startTime != null) {
+            weekOfYearsToProcess.remove(startWeek);
+            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                    pageable -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtGreaterThan(startWeek, startTime, pageable)
+            )));
+        }
+
+        weekOfYearsToProcess.remove(endWeek);
+        for (var week : weekOfYearsToProcess) {
+            final Long finalWeek = week;
+            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                    pageable -> mapLocationsRepository.findAllByWeekOfYear(finalWeek, pageable))));
+        }
+
+        if (endTime != null) {
+            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                    pageable -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtLessThan(endWeek, endTime, pageable)
+            )));
+        }
+
+        CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]))
+                .whenComplete((result, error) -> {
+                })
+                .join();
+    }
+
+    protected void doMigrateMapLocationsToElastic(Function<Pageable, Slice<MapLocations>> mapLocationsProvider) {
         Slice<MapLocations> page;
-        var currentTime = Instant.now();
-        Pageable pageable = PageRequest.of(0, 10, Sort.by("placeId").ascending());
+        Pageable pageable = PageRequest.of(0, 10);
         do {
-            page = dataProvider.apply(currentTime, pageable);
-            kafkaProducer.send(placesTopic, page.stream()
-                    .map(mapLocations -> PlaceData.builder()
-                            .name(mapLocations.getName())
-                            .address(mapLocations.getAddress())
-                            .latitude(mapLocations.getLatitude().doubleValue())
-                            .longitude(mapLocations.getLongitude().doubleValue())
-                            .placeId(mapLocations.getPlaceId())
-                            .source(PlaceSource.valueOf(mapLocations.getSource()))
-                            .categories(mapLocations.getCategories().stream().map(PlaceCategory::valueOf).toList())
-                            .h3CellIndexRes13(mapLocations.getH3CellIndex())
-                            .language(mapLocations.getLanguage())
-                            .build()
-                    ).toList());
-            pageable = pageable.next();
+            page = mapLocationsProvider.apply(pageable);
+            if (!page.isEmpty()) {
+                kafkaProducer.send(placesTopic, page.stream()
+                        .map(mapLocations -> PlaceData.builder()
+                                .name(mapLocations.getName())
+                                .address(mapLocations.getAddress())
+                                .latitude(mapLocations.getLatitude().doubleValue())
+                                .longitude(mapLocations.getLongitude().doubleValue())
+                                .placeId(mapLocations.getPlaceId())
+                                .source(PlaceSource.valueOf(mapLocations.getSource()))
+                                .categories(mapLocations.getCategories().stream().map(PlaceCategory::valueOf).toList())
+                                .h3CellIndexRes13(mapLocations.getH3CellIndex())
+                                .language(mapLocations.getLanguage())
+                                .build()
+                        ).toList());
+            }
+            if (page.hasNext()) {
+                pageable = page.nextPageable();
+            }
         } while (page.hasNext());
     }
 

@@ -98,7 +98,7 @@ public class MapServiceImpl implements MapService {
 //        return results;
 
         ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
-                "Reverse geocode",
+                "Geocode",
                 ServiceCallWithInfo.of(
                         ServiceCallType.LOCAL_CACHE,
                         () -> placeService.geocode(request.toPlaceSearchParams()),
@@ -317,7 +317,7 @@ public class MapServiceImpl implements MapService {
                 }
             } catch (Exception e) {
                 log.error("{} failed: {}", operationName, e.getMessage(), e);
-                throw new ServiceException(operationName + " failed: " + e.getMessage(), e);
+//                throw new ServiceException(operationName + " failed: " + e.getMessage(), e);
             }
         }
 
