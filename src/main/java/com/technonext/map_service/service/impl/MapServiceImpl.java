@@ -35,22 +35,6 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-//        LocationMarker localData = placeService.getPlaceByLocation(request);
-//        if (localData != null) {
-//            return localData;
-//        }
-//
-//        LocationMarker results = executeWithDualFallback(
-//                "Reverse geocode",
-//                () -> tnMapService.reverseGeocode(request),
-//                () -> googleMapService.reverseGeocode(request),
-//                Objects::nonNull
-//        );
-//
-//        if (results != null) {
-//            localMapService.writeToLocalDbAsync(List.of(results));
-//        }
-
         ResultWrapper<LocationMarker> resultWrapper = executeWithFallbacks(
                 "Reverse geocode",
                 ServiceCallWithInfo.of(
@@ -79,24 +63,6 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-//        List<LocationMarker> localData = placeService.searchPlaces(request);
-//        if (!CollectionUtils.isEmpty(localData)) {
-//            return localData;
-//        }
-//
-//        List<LocationMarker> results = executeWithDualFallback(
-//                "Geocode",
-//                () -> tnMapService.geocode(request),
-//                () -> googleMapService.geocode(request),
-//                res -> res != null && res.size() >= request.getLimit()
-//        );
-//
-//        if (results != null && !results.isEmpty()) {
-//            localMapService.writeToLocalDbAsync(results);
-//        }
-//
-//        return results;
-
         ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
                 "Geocode",
                 ServiceCallWithInfo.of(
