@@ -3,13 +3,12 @@
   "settings": {
     "number_of_shards": 3,
     "number_of_replicas": 1,
+    "index.max_ngram_diff": 5,
     "analysis": {
       "analyzer": {
-        "analyzer": {
-          "ngram_analyzer": {
-            "tokenizer": "ngram_tokenizer",
-            "filter": [ "lowercase" ]
-          }
+        "ngram_analyzer": {
+          "tokenizer": "ngram_tokenizer",
+          "filter": [ "lowercase" ]
         },
         "lowercase_analyzer": {
           "type": "custom",
@@ -36,15 +35,19 @@
         "type": "text",
         "analyzer": "ngram_analyzer",
         "search_analyzer": "lowercase_analyzer",
-          "fields": {
-            "en": { "type": "text", "analyzer": "english" },
-            "bn": { "type": "text", "analyzer": "bengali" }
-          }
+        "fields": {
+          "en": { "type": "text", "analyzer": "english" },
+          "bn": { "type": "text", "analyzer": "bengali" }
+        }
       },
       "address": {
         "type": "text",
         "analyzer": "lowercase_analyzer",
-        "search_analyzer": "lowercase_analyzer"
+        "search_analyzer": "lowercase_analyzer",
+        "fields": {
+          "en": { "type": "text", "analyzer": "english" },
+          "bn": { "type": "text", "analyzer": "bengali" }
+        }
       },
       "suggest": {
         "type": "search_as_you_type",

@@ -29,7 +29,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         List<Query> filterQueries = getGeoFilterQuery(searchParams.getLatitude(), searchParams.getLongitude());
 
         Query query = BoolQuery.of(
-                b -> b.should(getShouldQuery(searchParams.getTerm()))
+                b -> b.should(getShouldQuery(searchParams.getTerm(), searchParams.getLanguage()))
                         .filter(filterQueries)
                         .minimumShouldMatch("1")
         )._toQuery();
@@ -58,7 +58,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         }
     }
 
-    private List<Query> getShouldQuery(String term) {
+    private List<Query> getShouldQuery(String term, String language) {
         if (StringUtils.isBlank(term)) {
             return Collections.emptyList();
         }
@@ -68,10 +68,15 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                 .type(TextQueryType.BoolPrefix))._toQuery());
 
         queries.add(MultiMatchQuery.of(t -> t.fields("name^0.5", "address^0.3")
-                        .query(term)
-                        .fuzziness("AUTO")
-                )
-                ._toQuery());
+                .query(term)
+                .fuzziness("AUTO")
+        )._toQuery());
+
+        queries.add(MultiMatchQuery.of(mq -> mq.fields("name." + language + "^0.2", "address." + language + "^0.1")
+                .query(term)
+                .fuzziness("AUTO")
+                .type(TextQueryType.BoolPrefix)
+        )._toQuery());
         return queries;
     }
 
