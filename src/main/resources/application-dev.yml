@@ -57,9 +57,12 @@ spring:
       fail-fast: true
       auto-create: true
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
+    listener:
+      concurrency: "${KAFKA_LISTENER_CONCURRENCY:3}"
+      ack-mode: manual
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
       retries: 5
       batch-size: 1048576
