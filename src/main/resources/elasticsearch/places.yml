@@ -21,7 +21,7 @@
         "ngram_tokenizer": {
           "type": "ngram",
           "min_gram": 3,
-          "max_gram": 10,
+          "max_gram": 8,
           "token_chars": [ "letter", "digit" ]
         }
       }
@@ -30,12 +30,16 @@
   "mappings": {
     "properties": {
       "placeId": {
-        "type": "text"
+        "type": "keyword"
       },
       "name": {
         "type": "text",
         "analyzer": "ngram_analyzer",
-        "search_analyzer": "lowercase_analyzer"
+        "search_analyzer": "lowercase_analyzer",
+          "fields": {
+            "en": { "type": "text", "analyzer": "english" },
+            "bn": { "type": "text", "analyzer": "bengali" }
+          }
       },
       "address": {
         "type": "text",
