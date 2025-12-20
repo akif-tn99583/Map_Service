@@ -75,7 +75,7 @@ public class DataManagementServiceImpl implements DataManagementService {
         if (startTime != null) {
             weekOfYearsToProcess.remove(startWeek);
             tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtGreaterThanEqualAndShard(startWeek, shard, startTime, pageable)
+                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(startWeek, shard, startTime, pageable)
             )));
         }
 
@@ -88,13 +88,12 @@ public class DataManagementServiceImpl implements DataManagementService {
 
         if (endTime != null) {
             tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtLessThanEqualAndShard(endWeek, shard, endTime, pageable)
+                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtLessThanEqual(endWeek, shard, endTime, pageable)
             )));
         }
 
         CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]))
-                .whenComplete((result, error) -> {
-                })
+                .whenComplete((result, error) -> {})
                 .join();
     }
 
