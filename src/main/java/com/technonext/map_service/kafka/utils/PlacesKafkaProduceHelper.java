@@ -31,7 +31,7 @@ public class PlacesKafkaProduceHelper {
                         .address(mapLocations.getAddress())
                         .latitude(mapLocations.getLatitude().doubleValue())
                         .longitude(mapLocations.getLongitude().doubleValue())
-                        .placeId(mapLocations.getPlaceId())
+                        .placeId(mapLocations.getGivenPlaceId())
                         .source(PlaceSource.valueOf(mapLocations.getSource()))
                         .categories(mapLocations.getCategories().stream().map(PlaceCategory::valueOf).toList())
                         .h3CellIndexRes13(mapLocations.getH3CellIndex())

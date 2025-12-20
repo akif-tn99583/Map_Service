@@ -1,13 +1,10 @@
 package com.technonext.map_service.service.impl;
 
-import com.technonext.map_service.kafka.data.PlaceData;
-import com.technonext.map_service.kafka.producer.KafkaProducer;
+import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.kafka.utils.PlacesKafkaProduceHelper;
 import com.technonext.map_service.model.entity.MapLocations;
 import com.technonext.map_service.model.entity.MigrationTask;
 import com.technonext.map_service.model.enums.MigrationType;
-import com.technonext.map_service.model.enums.PlaceCategory;
-import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.model.enums.TaskStatus;
 import com.technonext.map_service.repository.MigrationTaskRepository;
 import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
@@ -15,7 +12,6 @@ import com.technonext.map_service.service.DataManagementService;
 import com.technonext.map_service.util.DateTimeUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -27,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -79,7 +75,7 @@ public class DataManagementServiceImpl implements DataManagementService {
         if (startTime != null) {
             weekOfYearsToProcess.remove(startWeek);
             tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    pageable -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtGreaterThan(startWeek, startTime, pageable)
+                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtGreaterThanEqualAndShard(startWeek, shard, startTime, pageable)
             )));
         }
 
@@ -87,12 +83,12 @@ public class DataManagementServiceImpl implements DataManagementService {
         for (var week : weekOfYearsToProcess) {
             final Long finalWeek = week;
             tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    pageable -> mapLocationsRepository.findAllByWeekOfYear(finalWeek, pageable))));
+                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShard(finalWeek, shard, pageable))));
         }
 
         if (endTime != null) {
             tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    pageable -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtLessThan(endWeek, endTime, pageable)
+                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndCreatedAtLessThanEqualAndShard(endWeek, shard, endTime, pageable)
             )));
         }
 
@@ -102,16 +98,20 @@ public class DataManagementServiceImpl implements DataManagementService {
                 .join();
     }
 
-    protected void doMigrateMapLocationsToElastic(Function<Pageable, Slice<MapLocations>> mapLocationsProvider) {
-        Slice<MapLocations> mapLocations;
-        Pageable pageable = PageRequest.of(0, 10);
-        do {
-            mapLocations = mapLocationsProvider.apply(pageable);
-            placesKafkaProduceHelper.producePlacesKafkaMessage(mapLocations.getContent());
-            if (mapLocations.hasNext()) {
-                pageable = mapLocations.nextPageable();
-            }
-        } while (mapLocations.hasNext());
+    protected void doMigrateMapLocationsToElastic(BiFunction<Pageable, Integer, Slice<MapLocations>> mapLocationsProvider) {
+        Slice<MapLocations> page;
+        for (int i = 0; i < ApplicationConstants.CASSANDRA_SHARD_COUNT; i++) {
+            Pageable pageable = PageRequest.of(0, 10);
+            do {
+                page = mapLocationsProvider.apply(pageable, i);
+                if (!page.isEmpty()) {
+                    placesKafkaProduceHelper.producePlacesKafkaMessage(page.getContent());
+                }
+                if (page.hasNext()) {
+                    pageable = page.nextPageable();
+                }
+            } while (page.hasNext());
+        }
     }
 
     @Transactional

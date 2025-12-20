@@ -31,14 +31,21 @@ public class MapLocations {
     @PrimaryKeyColumn(name = "week_of_year", ordinal = 1, type = PrimaryKeyType.PARTITIONED)
     private long weekOfYear;
 
+    /**
+     * this column is to prevent hot partitioning problem
+     * For now, the value should be 0-4
+     */
+    @PrimaryKeyColumn(name = "shard", ordinal = 2, type = PrimaryKeyType.PARTITIONED)
+    private int shard;
+
     @PrimaryKeyColumn(name = "h3_cell_index", ordinal = 3, type = PrimaryKeyType.CLUSTERED)
     private String h3CellIndex;
 
     @Column("given_place_id")
     private String givenPlaceId;
 
-    @Column("place_id")
-    private String placeId;
+//    @Column("place_id")
+//    private String placeId;
 
     private String source;
 
