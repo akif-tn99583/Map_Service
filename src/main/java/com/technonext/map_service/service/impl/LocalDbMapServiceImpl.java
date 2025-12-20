@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
 import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
@@ -14,7 +15,6 @@ import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.DateTimeUtils;
 import com.technonext.map_service.util.GeoUtils;
-import io.netty.util.internal.StringUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -144,7 +144,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .longitude(GeoUtils.convertToSixDecimalPlaces(marker.getLng()))
                 .latitude(GeoUtils.convertToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())
-                .placeId(StringUtil.EMPTY_STRING)
+//                .placeId(StringUtil.EMPTY_STRING)
                 .givenPlaceId(StringUtils.defaultIfBlank(marker.getPlaceId(), StringUtils.EMPTY))
                 .source(marker.getSource().toString())
                 .categories(convertCategories(marker))
@@ -152,7 +152,8 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .createdAt(creationTime)
                 .updatedAt(creationTime)
                 .h3CellIndex(h3Service.getCellIndexFromLatLon(marker.getLat(), marker.getLng()))
-                .weekOfYear(DateTimeUtils.getWeekOfYear(creationTime))
+                .weekOfYear(DateTimeUtils.getWeekOfYearPartitionValue(creationTime))
+                .shard(marker.getPlaceId().hashCode() % ApplicationConstants.CASSANDRA_SHARD_COUNT)
                 .name(marker.getName())
                 .build();
     }

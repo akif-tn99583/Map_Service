@@ -13,11 +13,11 @@ import java.util.UUID;
 
 @Repository
 public interface MapLocationsRepository extends CassandraRepository<MapLocations, UUID> {
-    Slice<MapLocations> findAllByWeekOfYear(long weekOfYear, Pageable pageable);
+    Slice<MapLocations> findAllByWeekOfYearAndShard(long weekOfYear, int shard, Pageable pageable);
 
-    Slice<MapLocations> findAllByWeekOfYearAndCreatedAtLessThan(long weekOfYear, Instant endTime, Pageable pageable);
+    Slice<MapLocations> findAllByWeekOfYearAndShardAndCreatedAtLessThanEqual(long weekOfYear, int shard, Instant endTime, Pageable pageable);
 
-    Slice<MapLocations> findAllByWeekOfYearAndCreatedAtGreaterThan(long weekOfYear, Instant startTime, Pageable pageable);
+    Slice<MapLocations> findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(long weekOfYear, int shard, Instant startTime, Pageable pageable);
 
     @Query("SELECT DISTINCT week_of_year FROM maplocations")
     List<Long> findAllDistinctWeekOfYear();
