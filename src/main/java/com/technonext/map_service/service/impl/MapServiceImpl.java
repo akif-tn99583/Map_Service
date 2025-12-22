@@ -9,7 +9,10 @@ import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
 import com.technonext.map_service.service.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -29,39 +32,63 @@ public class MapServiceImpl implements MapService {
     private final GoogleMapService googleMapService;
     private final TNMapService tnMapService;
     private final LocalMapService localMapService;
+    private final PlaceService placeService;
     private final MapServiceProperties mapServiceProperties;
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
-        LocationMarker results = executeWithDualFallback(
+        ResultWrapper<LocationMarker> resultWrapper = executeWithFallbacks(
                 "Reverse geocode",
-                () -> tnMapService.reverseGeocode(request),
-                () -> googleMapService.reverseGeocode(request),
-                Objects::nonNull
+                ServiceCallWithInfo.of(
+                        ServiceCallType.LOCAL_CACHE,
+                        () -> placeService.reverseGeocode(request),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.TN_MAP,
+                        () -> tnMapService.reverseGeocode(request),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.GOOGLE_MAP,
+                        () -> googleMapService.reverseGeocode(request),
+                        null,
+                        Objects::nonNull)
         );
 
-        if (results != null) {
-            localMapService.writeToLocalDbAsync(List.of(results));
+        if (resultWrapper.isSaveInLocal()) {
+            localMapService.writeToLocalDbAsync(List.of(resultWrapper.getResult()));
         }
 
-        return results;
+        return resultWrapper.getResult();
     }
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
-        List<LocationMarker> results = executeWithDualFallback(
+        ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
                 "Geocode",
-                () -> tnMapService.geocode(request),
-                () -> googleMapService.geocode(request),
-                Objects::nonNull
-//                res -> res != null && res.size() >= request.getLimit()
+                ServiceCallWithInfo.of(
+                        ServiceCallType.LOCAL_CACHE,
+                        () -> placeService.geocode(request.toPlaceSearchParams()),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.TN_MAP,
+                        () -> tnMapService.geocode(request),
+                        null,
+                        Objects::nonNull),
+                ServiceCallWithInfo.of(
+                        ServiceCallType.GOOGLE_MAP,
+                        () -> googleMapService.geocode(request),
+                        null,
+                        Objects::nonNull)
         );
 
-        if (results != null && !results.isEmpty()) {
-            localMapService.writeToLocalDbAsync(results);
+        if (resultWrapper.isSaveInLocal()) {
+            localMapService.writeToLocalDbAsync(resultWrapper.getResult());
         }
 
-        return results;
+        return resultWrapper.getResult();
     }
 
     @Override
@@ -83,7 +110,8 @@ public class MapServiceImpl implements MapService {
     public List<LocationMarker> getSuggestedLocations(SuggestedLocationsRequest request) {
         log.info("Getting suggested locations near lat={}, lon={} with limit={}",
                 request.getLat(), request.getLon(), request.getLimit());
-        return localMapService.getSuggestedLocations(request);
+//        return localMapService.getSuggestedLocations(request);
+        return placeService.searchPlaces(request.toPlaceSearchParams());
     }
 
     /**
@@ -217,5 +245,80 @@ public class MapServiceImpl implements MapService {
      */
     private int calculateExponentialBackoff(int attempt) {
         return 100 * (int) Math.pow(2, attempt - 1);
+    }
+
+    private <T> ResultWrapper<T> executeWithFallbacks(String operationName,
+                                       ServiceCallWithInfo<T>... serviceCalls) {
+        if (serviceCalls.length == 0) {
+            throw new ServiceException("No service calls is configured for " + operationName);
+        }
+
+        log.debug("Starting operation: {}", operationName);
+        for (ServiceCallWithInfo<T> serviceCall : serviceCalls) {
+            ServiceCallType serviceCallType = serviceCall.getServiceCallType();
+            try {
+                MapServiceProperties.ProviderConfig config = serviceCall.getConfig();
+                if (config != null) {
+                    if (config.isEnabled()) {
+                        T result = executeWithRetry(
+                                operationName,
+                                serviceCallType.getServiceName(),
+                                serviceCall.getServiceCallSupplier(),
+                                serviceCall.getResultValidator(),
+                                config.getTimeoutMs(),
+                                config.getMaxRetries()
+                        );
+
+                        if (result != null) {
+                            log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
+                            return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                        }
+                    } else {
+                        log.info("{}: {} is disabled, skipping!!", operationName, serviceCallType.getServiceName());
+                    }
+                } else {
+                    T result = serviceCall.getServiceCallSupplier().get().get(5,  TimeUnit.SECONDS);
+                    if (result != null && serviceCall.resultValidator.apply(result)) {
+                        log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
+                        return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                    }
+                }
+            } catch (Exception e) {
+                log.error("{} failed: {}", operationName, e.getMessage(), e);
+//                throw new ServiceException(operationName + " failed: " + e.getMessage(), e);
+            }
+        }
+
+        throw new ServiceException(operationName + " failed: All providers exhausted");
+    }
+
+    @Getter
+    private enum ServiceCallType {
+        LOCAL_CACHE("Local Database/Cache"),
+        TN_MAP("TN Map"),
+        GOOGLE_MAP("Google Map");
+
+        private final String serviceName;
+
+        ServiceCallType(String serviceName) {
+            this.serviceName = serviceName;
+        }
+    }
+
+    @Getter
+    @Setter
+    @AllArgsConstructor(staticName = "of")
+    private static class ServiceCallWithInfo<T> {
+        private ServiceCallType serviceCallType;
+        private Supplier<CompletableFuture<T>> serviceCallSupplier;
+        private MapServiceProperties.ProviderConfig config;
+        private Function<T, Boolean> resultValidator;
+    }
+
+    @Getter
+    @AllArgsConstructor(staticName = "of")
+    private static class ResultWrapper<T> {
+        private T result;
+        private boolean saveInLocal;
     }
 }

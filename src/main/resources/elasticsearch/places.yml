@@ -1,0 +1,76 @@
+# PUT /places
+{
+  "settings": {
+    "number_of_shards": 3,
+    "number_of_replicas": 1,
+    "index.max_ngram_diff": 5,
+    "analysis": {
+      "analyzer": {
+        "ngram_analyzer": {
+          "tokenizer": "ngram_tokenizer",
+          "filter": [ "lowercase" ]
+        },
+        "lowercase_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": [ "lowercase" ]
+        }
+      },
+      "tokenizer": {
+        "ngram_tokenizer": {
+          "type": "ngram",
+          "min_gram": 3,
+          "max_gram": 8,
+          "token_chars": [ "letter", "digit" ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "placeId": {
+        "type": "keyword"
+      },
+      "name": {
+        "type": "text",
+        "analyzer": "ngram_analyzer",
+        "search_analyzer": "lowercase_analyzer",
+        "fields": {
+          "en": { "type": "text", "analyzer": "english" },
+          "bn": { "type": "text", "analyzer": "bengali" }
+        }
+      },
+      "address": {
+        "type": "text",
+        "analyzer": "lowercase_analyzer",
+        "search_analyzer": "lowercase_analyzer",
+        "fields": {
+          "en": { "type": "text", "analyzer": "english" },
+          "bn": { "type": "text", "analyzer": "bengali" }
+        }
+      },
+      "suggest": {
+        "type": "search_as_you_type",
+        "analyzer": "lowercase_analyzer"
+      },
+      "location": {
+        "type": "geo_point"
+      },
+      "categories": {
+        "type": "keyword"
+      },
+      "language": {
+        "type": "keyword"
+      },
+      "source": {
+        "type": "keyword"
+      },
+      "popularity": {
+        "type": "integer"
+      },
+      "h3CellIndexRes13": {
+        "type": "keyword"
+      }
+    }
+  }
+}

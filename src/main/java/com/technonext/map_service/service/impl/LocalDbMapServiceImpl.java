@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
 import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
@@ -8,23 +9,21 @@ import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
 import com.technonext.map_service.model.entity.MapLocations;
 import com.technonext.map_service.model.enums.PlaceCategory;
-import com.technonext.map_service.redis.service.RedisService;
 import com.technonext.map_service.repository.GeoCodingRepository;
-import com.technonext.map_service.repository.MapLocationsRepository;
+import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
 import com.technonext.map_service.service.H3Service;
 import com.technonext.map_service.service.LocalMapService;
 import com.technonext.map_service.util.DateTimeUtils;
 import com.technonext.map_service.util.GeoUtils;
-import io.netty.util.internal.StringUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -35,7 +34,6 @@ import java.util.stream.Collectors;
 public class LocalDbMapServiceImpl implements LocalMapService {
 
     private final GeoCodingRepository geoCodingRepository;
-    private final RedisService redisService;
     private final H3Service h3Service;
     private final MapLocationsRepository mapLocationsRepository;
 
@@ -146,22 +144,23 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .longitude(GeoUtils.convertToSixDecimalPlaces(marker.getLng()))
                 .latitude(GeoUtils.convertToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())
-                .placeId(StringUtil.EMPTY_STRING)
-                .givenPlaceId(Objects.nonNull(marker.getPlaceId()) ? marker.getPlaceId() : "")
+//                .placeId(StringUtil.EMPTY_STRING)
+                .givenPlaceId(StringUtils.defaultIfBlank(marker.getPlaceId(), StringUtils.EMPTY))
                 .source(marker.getSource().toString())
                 .categories(convertCategories(marker))
                 .normalizedLatLong(GeoUtils.generateNormalizedLatLong(marker))
                 .createdAt(creationTime)
                 .updatedAt(creationTime)
                 .h3CellIndex(h3Service.getCellIndexFromLatLon(marker.getLat(), marker.getLng()))
-                .weekOfYear(DateTimeUtils.getWeekOfYear(creationTime))
+                .weekOfYear(DateTimeUtils.getWeekOfYearPartitionValue(creationTime))
+                .shard(marker.getPlaceId().hashCode() % ApplicationConstants.CASSANDRA_SHARD_COUNT)
+                .name(marker.getName())
                 .build();
     }
 
-    private static List<String> convertCategories(LocationMarker marker) {
+    private List<String> convertCategories(LocationMarker marker) {
         return marker.getCategory().stream()
                 .map(PlaceCategory::name)
                 .collect(Collectors.toList());
     }
-
 }

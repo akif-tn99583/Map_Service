@@ -53,7 +53,30 @@ spring:
           - ${SPRING_REDIS_NODE_C:localhost:7000}
 
   kafka:
+    admin:
+      fail-fast: true
+      auto-create: true
     bootstrap-servers: ${SPRING_KAFKA_HOST:localhost}:${SPRING_KAFKA_PORT:9092}
+    listener:
+      concurrency: "${KAFKA_LISTENER_CONCURRENCY:3}"
+      ack-mode: manual
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 5
+      batch-size: 1048576
+      properties:
+        max.in.flight.requests.per.connection: 5
+        enable.idempotence: true
+        linger.ms: 10
+    topics:
+      places:
+        name: places-update-topic
+      trip-finder-user:
+        name: trip-finder-user-topic
+      dlq:
+        name: map-dlq-topic
     consumer:
       group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:trip-finder-user-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -76,3 +99,18 @@ spring:
     connection:
       connect-timeout: 10s
       init-query-timeout: 5s
+
+  elasticsearch:
+    uris: "${ELASTIC_SEARCH_URI:http://localhost:9200}"
+    username: "${ELASTIC_USERNAME:}"
+    password: "${ELASTIC_PASSWORD:}"
+    max-total-connection: "${ES_CLIENT_MAX_TOTAL_CONNECTION:10}"
+    max-connection-per-route: "${ES_CLIENT_MAX_CONNECTION_PER_ROUTE:5}"
+    connection-time-to-live: "${CONNECTION_TIME_TO_LIVE:60}"
+    connect-timeout: "${CONNECT_TIMEOUT:5000}"
+    socket-timeout: "${SOCKET_TIMEOUT:30000}"
+    connection-request-timeout: "${CONNECTION_REQUEST_TIMEOUT:10000}"
+    # Optional for internal/self-signed certs
+    truststore-path: "${TRUSTSTORE_PATH:}"
+    truststore-password: "${TRUSTSTORE_PASSWORD:}"
+

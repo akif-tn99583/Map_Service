@@ -3,6 +3,7 @@ package com.technonext.map_service.util;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.WeekFields;
 import java.util.Locale;
@@ -19,5 +20,13 @@ public class DateTimeUtils {
         return Math.toIntExact(WeekFields.of(Locale.getDefault())
                 .weekOfYear()
                 .getFrom(creationTime.atZone(ZoneId.systemDefault())));
+    }
+
+    public static Long getWeekOfYearPartitionValue(Instant time) {
+        ZonedDateTime zonedDateTime = time.atZone(ZoneId.systemDefault());
+
+        return (zonedDateTime.getYear() * 100L) +  WeekFields.of(Locale.getDefault())
+                .weekOfYear()
+                .getFrom(zonedDateTime);
     }
 }

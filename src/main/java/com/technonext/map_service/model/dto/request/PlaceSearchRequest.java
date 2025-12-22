@@ -1,5 +1,6 @@
 package com.technonext.map_service.model.dto.request;
 
+import com.technonext.map_service.model.params.PlaceSearchParams;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -36,4 +37,14 @@ public class PlaceSearchRequest {
     @DecimalMin(value = "-180.0", message = "Longitude must be between -180 and 180")
     @DecimalMax(value = "180.0", message = "Longitude must be between -180 and 180")
     private Double lon;
+
+    public PlaceSearchParams toPlaceSearchParams() {
+        return PlaceSearchParams.builder()
+                .term(query)
+                .longitude(lon)
+                .latitude(lat)
+                .language(language)
+                .limit(limit)
+                .build();
+    }
 }
