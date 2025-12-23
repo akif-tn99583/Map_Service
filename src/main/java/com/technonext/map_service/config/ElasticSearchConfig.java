@@ -23,6 +23,7 @@ import org.springframework.data.elasticsearch.repository.config.EnableElasticsea
 import javax.net.ssl.SSLContext;
 import java.io.File;
 import java.security.KeyStore;
+import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
 @Configuration
@@ -63,7 +64,7 @@ public class ElasticSearchConfig {
                     new UsernamePasswordCredentials(elasticsearchProperties.getUsername(), elasticsearchProperties.getPassword())
             );
 
-            return RestClient.builder(HttpHost.create(elasticsearchProperties.getUris()))
+            return RestClient.builder(getHttpHosts())
                     .setHttpClientConfigCallback(httpClientBuilder ->
                             httpClientBuilder
                                     .setDefaultCredentialsProvider(credentialsProvider)
@@ -94,5 +95,11 @@ public class ElasticSearchConfig {
     @Bean
     public ElasticsearchOperations elasticsearchTemplate(ElasticsearchClient elasticsearchClient) {
         return new ElasticsearchTemplate(elasticsearchClient);
+    }
+
+    private HttpHost[] getHttpHosts() {
+        return Arrays.stream(elasticsearchProperties.getUris().split(","))
+                .map(x -> HttpHost.create(x.trim()))
+                .toArray(HttpHost[]::new);
     }
 }
