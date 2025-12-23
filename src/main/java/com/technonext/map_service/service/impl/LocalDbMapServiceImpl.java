@@ -7,7 +7,7 @@ import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.request.SuggestedLocationsRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.entity.GeoCoding;
-import com.technonext.map_service.model.entity.MapLocations;
+import com.technonext.map_service.model.entity.MapLocation;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.repository.GeoCodingRepository;
 import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
@@ -18,6 +18,8 @@ import com.technonext.map_service.util.GeoUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,8 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     private final GeoCodingRepository geoCodingRepository;
     private final H3Service h3Service;
     private final MapLocationsRepository mapLocationsRepository;
+    @Qualifier("taskExecutor")
+    private final TaskExecutor taskExecutor;
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchRequest request) {
@@ -122,7 +126,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     public void writeToLocalDbAsync(List<LocationMarker> locationMarkers) {
         CompletableFuture.runAsync(() -> {
             try {
-                List<MapLocations> mapLocations = locationMarkers.stream()
+                List<MapLocation> mapLocations = locationMarkers.stream()
                         .map(this::convertToMapLocation)
                         .toList();
 
@@ -132,15 +136,15 @@ public class LocalDbMapServiceImpl implements LocalMapService {
             } catch (Exception e) {
                 log.error("Error saving location data to ScyllaDB", e);
             }
-        });
+        }, taskExecutor);
 
     }
 
-    private MapLocations convertToMapLocation(LocationMarker marker) {
+    private MapLocation convertToMapLocation(LocationMarker marker) {
 
         Instant creationTime = Instant.now();
 
-        return MapLocations.builder()
+        return MapLocation.builder()
                 .longitude(GeoUtils.convertToSixDecimalPlaces(marker.getLng()))
                 .latitude(GeoUtils.convertToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())

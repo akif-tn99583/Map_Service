@@ -2,7 +2,7 @@ package com.technonext.map_service.kafka.utils;
 
 import com.technonext.map_service.kafka.data.PlaceData;
 import com.technonext.map_service.kafka.producer.KafkaProducer;
-import com.technonext.map_service.model.entity.MapLocations;
+import com.technonext.map_service.model.entity.MapLocation;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
 import lombok.RequiredArgsConstructor;
@@ -20,22 +20,22 @@ public class PlacesKafkaProduceHelper {
     @Value("${spring.kafka.topics.places.name}")
     private String placesTopic;
 
-    public void producePlacesKafkaMessage(List<MapLocations> mapLocationsList) {
-        if (mapLocationsList.isEmpty()) {
+    public void producePlacesKafkaMessage(List<MapLocation> mapLocationList) {
+        if (mapLocationList.isEmpty()) {
             return;
         }
 
-        kafkaProducer.send(placesTopic, mapLocationsList.stream()
-                .map(mapLocations -> PlaceData.builder()
-                        .name(mapLocations.getName())
-                        .address(mapLocations.getAddress())
-                        .latitude(mapLocations.getLatitude().doubleValue())
-                        .longitude(mapLocations.getLongitude().doubleValue())
-                        .placeId(mapLocations.getGivenPlaceId())
-                        .source(PlaceSource.valueOf(mapLocations.getSource()))
-                        .categories(mapLocations.getCategories().stream().map(PlaceCategory::valueOf).toList())
-                        .h3CellIndexRes13(mapLocations.getH3CellIndex())
-                        .language(mapLocations.getLanguage())
+        kafkaProducer.send(placesTopic, mapLocationList.stream()
+                .map(mapLocation -> PlaceData.builder()
+                        .name(mapLocation.getName())
+                        .address(mapLocation.getAddress())
+                        .latitude(mapLocation.getLatitude().doubleValue())
+                        .longitude(mapLocation.getLongitude().doubleValue())
+                        .placeId(mapLocation.getGivenPlaceId())
+                        .source(PlaceSource.valueOf(mapLocation.getSource()))
+                        .categories(mapLocation.getCategories().stream().map(PlaceCategory::valueOf).toList())
+                        .h3CellIndexRes13(mapLocation.getH3CellIndex())
+                        .language(mapLocation.getLanguage())
                         .build()
                 ).toList());
     }

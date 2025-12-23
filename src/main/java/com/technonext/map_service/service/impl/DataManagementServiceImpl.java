@@ -2,7 +2,7 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.kafka.utils.PlacesKafkaProduceHelper;
-import com.technonext.map_service.model.entity.MapLocations;
+import com.technonext.map_service.model.entity.MapLocation;
 import com.technonext.map_service.model.entity.MigrationTask;
 import com.technonext.map_service.model.enums.MigrationType;
 import com.technonext.map_service.model.enums.TaskStatus;
@@ -97,8 +97,8 @@ public class DataManagementServiceImpl implements DataManagementService {
                 .join();
     }
 
-    protected void doMigrateMapLocationsToElastic(BiFunction<Pageable, Integer, Slice<MapLocations>> mapLocationsProvider) {
-        Slice<MapLocations> page;
+    protected void doMigrateMapLocationsToElastic(BiFunction<Pageable, Integer, Slice<MapLocation>> mapLocationsProvider) {
+        Slice<MapLocation> page;
         for (int i = 0; i < ApplicationConstants.CASSANDRA_SHARD_COUNT; i++) {
             Pageable pageable = PageRequest.of(0, 10);
             do {

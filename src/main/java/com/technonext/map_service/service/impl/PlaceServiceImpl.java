@@ -11,6 +11,8 @@ import com.technonext.map_service.repository.elastic.PlaceRepository;
 import com.technonext.map_service.service.PlaceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +31,8 @@ import java.util.stream.Collectors;
 public class PlaceServiceImpl implements PlaceService {
     private final PlaceRepository placeRepository;
     private final MapProviderConfig config;
+    @Qualifier("taskExecutor")
+    private final TaskExecutor taskExecutor;
 
     @Override
     public CompletableFuture<List<LocationMarker>> geocode(PlaceSearchParams params) {
@@ -48,7 +52,7 @@ public class PlaceServiceImpl implements PlaceService {
             }
 
             return results;
-        });
+        }, taskExecutor);
     }
 
     @Override
