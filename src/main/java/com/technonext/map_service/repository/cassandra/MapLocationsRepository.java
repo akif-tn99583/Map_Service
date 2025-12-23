@@ -1,6 +1,8 @@
 package com.technonext.map_service.repository.cassandra;
 
 import com.technonext.map_service.model.entity.MapLocation;
+import com.technonext.map_service.repository.projections.MapLocationPartitionProjection;
+import org.springframework.data.cassandra.repository.AllowFiltering;
 import org.springframework.data.cassandra.repository.CassandraRepository;
 import org.springframework.data.cassandra.repository.Query;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +21,6 @@ public interface MapLocationsRepository extends CassandraRepository<MapLocation,
 
     Slice<MapLocation> findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(long weekOfYear, int shard, Instant startTime, Pageable pageable);
 
-    @Query("SELECT DISTINCT week_of_year FROM maplocations")
-    List<Long> findAllDistinctWeekOfYear();
+    @Query("SELECT DISTINCT week_of_year, shard FROM map_locations")
+    List<MapLocationPartitionProjection> findAllDistinctWeekOfYear();
 }

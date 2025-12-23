@@ -8,12 +8,14 @@ import com.technonext.map_service.model.enums.MigrationType;
 import com.technonext.map_service.model.enums.TaskStatus;
 import com.technonext.map_service.repository.MigrationTaskRepository;
 import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
+import com.technonext.map_service.repository.projections.MapLocationPartitionProjection;
 import com.technonext.map_service.service.DataManagementService;
 import com.technonext.map_service.util.DateTimeUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Range;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Slf4j
 @Service
@@ -69,6 +72,8 @@ public class DataManagementServiceImpl implements DataManagementService {
         var endWeek = endTime != null ? DateTimeUtils.getWeekOfYearPartitionValue(endTime) : null;
         var weekOfYearsToProcess = mapLocationsRepository.findAllDistinctWeekOfYear()
                 .stream()
+                .map(MapLocationPartitionProjection::getWeekOfYear)
+                .distinct()
                 .filter(x -> (startWeek == null || x >= startWeek) && (endWeek == null || x <= endWeek))
                 .collect(Collectors.toList());
         List<CompletableFuture<Void>> tasks = new ArrayList<>();
@@ -93,7 +98,8 @@ public class DataManagementServiceImpl implements DataManagementService {
         }
 
         CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]))
-                .whenComplete((result, error) -> {})
+                .whenComplete((result, error) -> {
+                })
                 .join();
     }
 
