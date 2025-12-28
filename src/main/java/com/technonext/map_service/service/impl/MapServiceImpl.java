@@ -38,6 +38,7 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
+        var configProviders = mapServiceProperties.getProviders();
         ResultWrapper<LocationMarker> resultWrapper = executeWithFallbacks(
                 "Reverse geocode",
                 ServiceCallWithInfo.of(
@@ -48,12 +49,12 @@ public class MapServiceImpl implements MapService {
                 ServiceCallWithInfo.of(
                         ServiceCallType.TN_MAP,
                         () -> tnMapService.reverseGeocode(request),
-                        null,
+                        configProviders.getTnMaps(),
                         Objects::nonNull),
                 ServiceCallWithInfo.of(
                         ServiceCallType.GOOGLE_MAP,
                         () -> googleMapService.reverseGeocode(request),
-                        null,
+                        configProviders.getGoogleMaps(),
                         Objects::nonNull)
         );
 
@@ -66,6 +67,7 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
+        var configProviders = mapServiceProperties.getProviders();
         ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
                 "Geocode",
                 ServiceCallWithInfo.of(
@@ -76,12 +78,12 @@ public class MapServiceImpl implements MapService {
                 ServiceCallWithInfo.of(
                         ServiceCallType.TN_MAP,
                         () -> tnMapService.geocode(request),
-                        null,
+                        configProviders.getTnMaps(),
                         (result) -> !CollectionUtils.isEmpty(result)),
                 ServiceCallWithInfo.of(
                         ServiceCallType.GOOGLE_MAP,
                         () -> googleMapService.geocode(request),
-                        null,
+                        configProviders.getGoogleMaps(),
                         (result) -> !CollectionUtils.isEmpty(result))
         );
 
@@ -98,13 +100,31 @@ public class MapServiceImpl implements MapService {
                 request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                 request.getDestination().getLatitude(), request.getDestination().getLongitude(),
                 request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
-
-        return executeWithDualFallback(
+        var configProviders = mapServiceProperties.getProviders();
+        var resp = executeWithFallbacks(
                 "Directions",
-                () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request),
-                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
+                ServiceCallWithInfo.of(ServiceCallType.TN_MAP,
+                        () -> tnMapService.getDirections(request),
+                        configProviders.getTnMaps(),
+                        result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()),
+                ServiceCallWithInfo.of(ServiceCallType.GOOGLE_MAP,
+                        () -> googleMapService.getDirections(request),
+                        configProviders.getGoogleMaps(),
+                        result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty())
         );
+
+        if (resp.isSaveInLocal()) {
+//            CompletableFuture.runAsync(() -> )
+        }
+
+        return resp.getResult();
+
+//        return executeWithDualFallback(
+//                "Directions",
+//                () -> tnMapService.getDirections(request),
+//                () -> googleMapService.getDirections(request),
+//                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
+//        );
     }
 
     @Override
