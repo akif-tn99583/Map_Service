@@ -58,7 +58,7 @@ public class MapServiceImpl implements MapService {
                         Objects::nonNull)
         );
 
-        if (resultWrapper.isSaveInLocal()) {
+        if (resultWrapper.getSource() != ServiceCallType.LOCAL_CACHE) {
             localMapService.writeToLocalDbAsync(List.of(resultWrapper.getResult()));
         }
 
@@ -87,7 +87,7 @@ public class MapServiceImpl implements MapService {
                         (result) -> !CollectionUtils.isEmpty(result))
         );
 
-        if (resultWrapper.isSaveInLocal()) {
+        if (resultWrapper.getSource() != ServiceCallType.LOCAL_CACHE) {
             localMapService.writeToLocalDbAsync(resultWrapper.getResult());
         }
 
@@ -113,18 +113,10 @@ public class MapServiceImpl implements MapService {
                         result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty())
         );
 
-        if (resp.isSaveInLocal()) {
-//            CompletableFuture.runAsync(() -> )
-        }
+//        if (resp.getSource() == ServiceCallType.GOOGLE_MAP) {
+//        }
 
         return resp.getResult();
-
-//        return executeWithDualFallback(
-//                "Directions",
-//                () -> tnMapService.getDirections(request),
-//                () -> googleMapService.getDirections(request),
-//                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
-//        );
     }
 
     @Override
@@ -268,8 +260,9 @@ public class MapServiceImpl implements MapService {
         return 100 * (int) Math.pow(2, attempt - 1);
     }
 
+    @SafeVarargs
     private <T> ResultWrapper<T> executeWithFallbacks(String operationName,
-                                       ServiceCallWithInfo<T>... serviceCalls) {
+                                                      ServiceCallWithInfo<T>... serviceCalls) {
         if (serviceCalls.length == 0) {
             throw new ServiceException("No service calls is configured for " + operationName);
         }
@@ -292,7 +285,7 @@ public class MapServiceImpl implements MapService {
 
                         if (result != null) {
                             log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
-                            return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                            return ResultWrapper.of(result, serviceCallType);
                         }
                     } else {
                         log.info("{}: {} is disabled, skipping!!", operationName, serviceCallType.getServiceName());
@@ -301,7 +294,7 @@ public class MapServiceImpl implements MapService {
                     T result = serviceCall.getServiceCallSupplier().get().get(5,  TimeUnit.SECONDS);
                     if (result != null && serviceCall.resultValidator.apply(result)) {
                         log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
-                        return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                        return ResultWrapper.of(result, serviceCallType);
                     }
                 }
             } catch (Exception e) {
@@ -340,6 +333,6 @@ public class MapServiceImpl implements MapService {
     @AllArgsConstructor(staticName = "of")
     private static class ResultWrapper<T> {
         private T result;
-        private boolean saveInLocal;
+        private ServiceCallType source;
     }
 }

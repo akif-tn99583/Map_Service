@@ -17,6 +17,11 @@ public class H3ServiceImpl implements H3Service {
 
     @Override
     public String getCellIndexFromLatLon(double lat, double lon) {
-        return h3.latLngToCellAddress(lat,lon,13);
+        return getCellIndexFromLatLon(lat, lon, 13);
+    }
+
+    @Override
+    public String getCellIndexFromLatLon(double lat, double lon, int resolution) {
+        return h3.latLngToCellAddress(lat, lon, resolution);
     }
 }
