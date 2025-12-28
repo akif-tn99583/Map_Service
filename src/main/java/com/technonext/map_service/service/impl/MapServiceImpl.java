@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -71,17 +72,17 @@ public class MapServiceImpl implements MapService {
                         ServiceCallType.LOCAL_CACHE,
                         () -> placeService.geocode(request.toPlaceSearchParams()),
                         null,
-                        Objects::nonNull),
+                        (result) -> !CollectionUtils.isEmpty(result)),
                 ServiceCallWithInfo.of(
                         ServiceCallType.TN_MAP,
                         () -> tnMapService.geocode(request),
                         null,
-                        Objects::nonNull),
+                        (result) -> !CollectionUtils.isEmpty(result)),
                 ServiceCallWithInfo.of(
                         ServiceCallType.GOOGLE_MAP,
                         () -> googleMapService.geocode(request),
                         null,
-                        Objects::nonNull)
+                        (result) -> !CollectionUtils.isEmpty(result))
         );
 
         if (resultWrapper.isSaveInLocal()) {
