@@ -2,7 +2,6 @@ package com.technonext.map_service.repository.cassandra;
 
 import com.technonext.map_service.model.entity.MapLocation;
 import com.technonext.map_service.repository.projections.MapLocationPartitionProjection;
-import org.springframework.data.cassandra.repository.AllowFiltering;
 import org.springframework.data.cassandra.repository.CassandraRepository;
 import org.springframework.data.cassandra.repository.Query;
 import org.springframework.data.domain.Pageable;
