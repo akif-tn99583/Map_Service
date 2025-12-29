@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
@@ -85,11 +86,15 @@ public class GoogleMapServiceImpl implements GoogleMapService {
             return CompletableFuture.failedFuture(new ServiceException("Google Maps disabled"));
         }
 
+        boolean multiStoppageRequest = !CollectionUtils.isEmpty(request.getWaypoints());
+        String fields = GoogleConstants.ROUTES_FIELD_MASK +
+                (multiStoppageRequest ? "," + GoogleConstants.ROUTES_FIELD_LEG_POLYLINE : "" );
+
         return callGoogleMaps(client -> client.post()
                 .uri(GoogleConstants.ROUTES_API_URL)
                 .header("Content-Type", "application/json")
                 .header(GoogleConstants.API_KEY_HEADER, apiKey)
-                .header(GoogleConstants.FIELD_MASK_HEADER, GoogleConstants.ROUTES_FIELD_MASK)
+                .header(GoogleConstants.FIELD_MASK_HEADER, fields)
                 .bodyValue(googleMapConverter.buildDirectionsRequest(request))
                 .retrieve()
                 .bodyToMono(String.class)

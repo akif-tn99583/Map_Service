@@ -25,6 +25,8 @@ public final class GoogleConstants {
             "routes.legs.steps.staticDuration,routes.legs.steps.distanceMeters,routes.legs.steps.polyline.encodedPolyline," +
             "routes.legs.steps.startLocation,routes.legs.steps.endLocation";
 
+    public static final String ROUTES_FIELD_LEG_POLYLINE = "routes.legs.polyline.encodedPolyline";
+
     // Request parameters
     public static final String PARAM_LATLNG = "latlng";
     public static final String PARAM_LANGUAGE = "language";

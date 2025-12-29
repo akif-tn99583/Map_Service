@@ -11,15 +11,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.stereotype.Service;
 
-@Service
+//@Service
 @RequiredArgsConstructor
 @Slf4j
 public class CacheServiceImpl implements CacheService {
-    private CacheManager cacheManager;
+    private final CacheManager cacheManager;
     private final H3Service h3Service;
 
+    @Override
     public RouteResponseDto getDirections(DirectionsRequest request) {
         Cache cache = cacheManager.getCache(CacheConstants.DIRECTIONS);
         if (cache == null) {
@@ -29,6 +29,7 @@ public class CacheServiceImpl implements CacheService {
         return cache.get(getDirectionsKey(request), RouteResponseDto.class);
     }
 
+    @Override
     public void saveDirections(DirectionsRequest request, RouteResponseDto responseDto) {
         Cache cache = cacheManager.getCache(CacheConstants.DIRECTIONS);
         if (cache != null) {
@@ -45,6 +46,6 @@ public class CacheServiceImpl implements CacheService {
                 CacheConstants.CACHE_H3_RESOLUTION);
         var destinationIndex = h3Service.getCellIndexFromLatLon(destination.getLatitude(), destination.getLongitude(),
                 CacheConstants.CACHE_H3_RESOLUTION);
-        return originIndex + "-" + destinationIndex + "-" + travelMode.getTnMapsValue();
+        return originIndex + "|" + destinationIndex + "|" + travelMode.getTnMapsValue();
     }
 }
