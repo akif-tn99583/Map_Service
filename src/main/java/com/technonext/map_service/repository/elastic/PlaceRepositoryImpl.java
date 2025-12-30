@@ -1,10 +1,14 @@
 package com.technonext.map_service.repository.elastic;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.GeoDistanceType;
 import co.elastic.clients.elasticsearch._types.GeoLocation;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
+import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
 import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
@@ -14,10 +18,9 @@ import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+
+import static org.springframework.data.repository.init.ResourceReader.Type.JSON;
 
 @Component
 @RequiredArgsConstructor
@@ -131,4 +134,78 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
             throw new RuntimeException(e);
         }
     }
+
+    @Override
+    public void bulkUpdatePopularity(List<PopularityUpdate> updates) {
+        if (updates == null || updates.isEmpty()) {
+            return;
+        }
+
+        for (PopularityUpdate update : updates) {
+            try {
+                elasticsearchClient.updateByQuery(u -> u
+                        .index("places")
+                        .query(q -> q
+                                .term(t -> t
+                                        .field("placeId")
+                                        .value(update.placeId())
+                                )
+                        )
+                        .script(s -> s
+                                .source("ctx._source.popularity = params.popularity")
+                                .lang("painless")
+                                .params("popularity", JsonData.of(update.popularity()))
+                        )
+                );
+            } catch (IOException e) {
+                throw new RuntimeException(
+                        "Failed to update popularity for placeId=" + update.placeId(), e
+                );
+            }
+        }
+    }
+
+
+    @Override
+    public List<String> findExistingPlaceIds(Collection<String> placeIds) {
+        if (placeIds == null || placeIds.isEmpty()) {
+            return List.of();
+        }
+
+        try {
+            SearchResponse<Place> response = elasticsearchClient.search(s -> s
+                            .index("places")
+                            .size(placeIds.size())
+                            .source(src -> src
+                                    .filter(f -> f
+                                            .includes("placeId")
+                                    )
+                            )
+                            .query(q -> q
+                                    .terms(t -> t
+                                            .field("placeId")
+                                            .terms(TermsQueryField.of(tf ->
+                                                    tf.value(placeIds.stream().map(FieldValue::of).toList())
+                                            ))
+                                    )
+                            ),
+                    Place.class
+            );
+
+            return response.hits()
+                    .hits()
+                    .stream()
+                    .map(hit -> {
+                        assert hit.source() != null;
+                        return hit.source().getPlaceId();
+                    })
+                    .toList();
+
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to fetch existing placeIds from ES", e);
+        }
+    }
+
+
+
 }

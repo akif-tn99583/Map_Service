@@ -8,6 +8,7 @@ import com.technonext.map_service.model.dto.response.PlaceResponse;
 import com.technonext.map_service.model.entity.PlacePopularity;
 import com.technonext.map_service.repository.PlacePopularityRepository;
 import com.technonext.map_service.service.PlaceManagementService;
+import com.technonext.map_service.service.PlacePopularitySyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -20,11 +21,13 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional
+@Transactional(readOnly = true)
 public class PlaceManagementServiceImpl implements PlaceManagementService {
 
     private final PlacePopularityRepository placeRepository;
+    private final PlacePopularitySyncService placePopularitySyncService;
 
+    @Transactional
     @Override
     public PlaceResponse create(PlaceCreateRequest request) {
         log.info("Creating place with placeId={}", request.placeId());
@@ -46,10 +49,13 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
 
         PlacePopularity saved = placeRepository.save(entity);
 
+        placePopularitySyncService.syncByPlaceId(saved.getPlaceId());
+
         log.info("Place created successfully with placeId={}", saved.getPlaceId());
         return toResponse(saved);
     }
 
+    @Transactional
     @Override
     public PlaceResponse update(String placeId, PlaceUpdateRequest request) {
         log.info("Updating place with placeId={}", placeId);
@@ -67,12 +73,13 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
 
         PlacePopularity saved = placeRepository.save(entity);
 
+        placePopularitySyncService.syncByPlaceId(saved.getPlaceId());
+
         log.info("Place updated successfully with placeId={}", placeId);
         return toResponse(saved);
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PlaceResponse getByPlaceId(String placeId) {
         log.debug("Fetching place with placeId={}", placeId);
 

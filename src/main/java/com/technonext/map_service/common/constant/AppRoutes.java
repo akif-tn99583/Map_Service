@@ -39,4 +39,11 @@ public class AppRoutes {
         public static final String GET_ALL = ROOT_URL + "/get-all";
         public static final String DELETE_BY_PLACE_ID = ROOT_URL + "/delete-by-place-id";
     }
+
+    public static class PlacePopularitySyncController {
+        public static final String ROOT_URL = API_BASE + "/place-popularity-sync";
+        public static final String SYNC_PENDING = ROOT_URL + "/sync-pending";
+        public static final String SYNC_BY_PLACE_ID = ROOT_URL + "/sync-by-place-id";
+        public static final String SYNC_ALL = ROOT_URL + "/sync-all";
+    }
 }
