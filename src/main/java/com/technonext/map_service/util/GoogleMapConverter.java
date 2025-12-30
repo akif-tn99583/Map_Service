@@ -1,5 +1,6 @@
 package com.technonext.map_service.util;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.common.constant.GoogleConstants;
@@ -7,11 +8,7 @@ import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
 import com.technonext.map_service.model.dto.request.WaypointWithOrder;
-import com.technonext.map_service.model.dto.response.LatLng;
-import com.technonext.map_service.model.dto.response.LocationMarker;
-import com.technonext.map_service.model.dto.response.RouteDto;
-import com.technonext.map_service.model.dto.response.RouteResponseDto;
-import com.technonext.map_service.model.dto.response.Segment;
+import com.technonext.map_service.model.dto.response.*;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
 import com.technonext.map_service.model.enums.TravelMode;
@@ -184,6 +181,171 @@ public class GoogleMapConverter {
         }
     }
 
+    public RouteResponseV2 parseRoutesApiToRouteResponseDtoV2(String response, TravelMode travelMode) {
+        try {
+            JsonNode rootNode = objectMapper.readTree(response);
+            JsonNode routesArray = rootNode.get(GoogleConstants.NODE_ROUTES);
+
+            if (routesArray == null || !routesArray.isArray()) {
+                return RouteResponseV2.builder().routes(Collections.emptyList()).build();
+            }
+
+            JsonNode route = routesArray.get(0);
+            List<RouteDtoV2> routes = processLegs(route);
+            JsonNode startLocationNode = route.get(GoogleConstants.NODE_START_LOCATION);
+            JsonNode endLocationNode = route.get(GoogleConstants.NODE_END_LOCATION);
+            LatLng startLocation, endLocation;
+            if (startLocationNode == null || endLocationNode == null) {
+                startLocation = routes.getFirst().getStartLocation();
+                endLocation = routes.getLast().getEndLocation();
+            } else {
+                startLocation = getLatLngFromNode(startLocationNode);
+                endLocation = getLatLngFromNode(endLocationNode);
+            }
+
+            double duration, distance;
+            JsonNode durationNode = route.get(GoogleConstants.NODE_DURATION);
+            if (durationNode != null) {
+                duration = getDuration(durationNode);
+            } else {
+                duration = routes.stream().mapToDouble(RouteDto::getDuration).sum();
+            }
+
+            JsonNode distanceNode = route.get(GoogleConstants.NODE_DISTANCE_METERS);
+            if (distanceNode != null) {
+                distance = getDistance(distanceNode);
+            } else {
+                distance = routes.stream().mapToDouble(RouteDto::getDistance).sum();
+            }
+
+            return RouteResponseV2.builder()
+                    .routes(routes)
+                    .startLocation(startLocation)
+                    .endLocation(endLocation)
+                    .travelMode(travelMode)
+                    .duration(duration)
+                    .distance(distance)
+                    .polyline(getPolyline(route.get(GoogleConstants.NODE_POLYLINE)))
+                    .build();
+        } catch (JsonProcessingException e) {
+            log.error("Failed to parse Routes API response", e);
+            throw new ServiceException("Failed to parse route response: " + e.getMessage(), e);
+        } catch (Exception e) {
+            log.error("Unexpected error parsing Routes API response", e);
+            throw new ServiceException("Failed to parse route response: " + e.getMessage(), e);
+        }
+    }
+
+    private List<RouteDtoV2> processLegs(JsonNode route) {
+        JsonNode legsArray = route.get(GoogleConstants.NODE_LEGS);
+        if (legsArray == null || !legsArray.isArray()) {
+            return Collections.emptyList();
+        }
+
+        List<RouteDtoV2> routes = new ArrayList<>();
+
+        for (JsonNode legNode : legsArray) {
+            List<Segment> segments = new ArrayList<>();
+            JsonNode segmentsArray = legNode.get(GoogleConstants.NODE_STEPS);
+            if (segmentsArray != null && segmentsArray.isArray()) {
+                for (int i = 0; i < segmentsArray.size(); i++) {
+                    segments.add(createSegmentFromStep(segmentsArray.get(i), i + 1));
+                }
+            }
+            double duration, distance, idealDuration;
+            JsonNode staticDurationNode = legNode.get(GoogleConstants.NODE_STATIC_DURATION);
+            if (staticDurationNode != null) {
+                idealDuration = getDuration(staticDurationNode);
+            } else {
+                idealDuration = segments.stream().mapToDouble(Segment::getDuration).sum();
+            }
+
+            JsonNode durationNode = legNode.get(GoogleConstants.NODE_DURATION);
+            if (durationNode != null) {
+                duration = getDuration(durationNode);
+            } else {
+                duration = idealDuration;
+            }
+
+
+            JsonNode distanceNode = legNode.get(GoogleConstants.NODE_DISTANCE_METERS);
+            if (distanceNode != null) {
+                distance = getDistance(legNode.get(GoogleConstants.NODE_DISTANCE_METERS));
+            } else {
+                distance = segments.stream().mapToDouble(Segment::getDistance).sum();
+            }
+
+            routes.add(RouteDtoV2.builder()
+                    .duration(duration)
+                    .idealDuration(idealDuration)
+                    .distance(distance)
+                    .polyline(getPolyline(legNode.get(GoogleConstants.NODE_POLYLINE)))
+                    .startLocation(getLatLngFromNode(legNode.get(GoogleConstants.NODE_START_LOCATION)))
+                    .endLocation(getLatLngFromNode(legNode.get(GoogleConstants.NODE_END_LOCATION)))
+                    .segments(segments)
+                    .build());
+        }
+
+        return routes;
+    }
+
+    private double getDuration(JsonNode durationNode) {
+        if (durationNode == null) {
+            return 0;
+        }
+
+        if (durationNode.isInt()) {
+            return durationNode.asDouble();
+        } else if (durationNode.isTextual()) {
+            var durationText = durationNode.asText().trim();
+            if (durationText.matches("^\\d+(\\.\\d+)?s$")) {
+                return Double.parseDouble(durationText.substring(0, durationText.length() - 1));
+            } else if (durationText.matches("^\\d+(\\.\\d+)?m$")) {
+                return Double.parseDouble(durationText.substring(0, durationText.length() - 1)) * 60;
+            } else if (durationText.matches("^\\d+(\\.\\d+)?h$")) {
+                return Double.parseDouble(durationText.substring(0, durationText.length() - 1)) * 3600;
+            } else if (durationText.matches("^\\d+(\\.\\d+)?$")) {
+                return Double.parseDouble(durationText);
+            }
+        }
+
+        return 0;
+    }
+
+    private double getDistance(JsonNode distanceNode) {
+        if (distanceNode == null) {
+            return 0;
+        }
+
+        if (distanceNode.isInt()) {
+            return distanceNode.asDouble();
+        } else if (distanceNode.isTextual()) {
+            var distanceText = distanceNode.asText().trim();
+            if (distanceText.matches("^\\d+(\\.\\d+)?m$")) {
+                return Double.parseDouble(distanceText.substring(0, distanceText.length() - 1));
+            } else if (distanceText.matches("^\\d+(\\.\\d+)?km$")) {
+                return Double.parseDouble(distanceText.substring(0, distanceText.length() - 2)) * 1000;
+            } else if (distanceText.matches("^\\d+(\\.\\d+)?$")) {
+                return Double.parseDouble(distanceText);
+            }
+        }
+
+        return 0;
+    }
+
+    private String getPolyline(JsonNode polylineNode) {
+        if (polylineNode == null) {
+            return null;
+        }
+
+        var encodedPolylineNode = polylineNode.get(GoogleConstants.NODE_ENCODED_POLYLINE);
+        if (encodedPolylineNode == null || !encodedPolylineNode.isTextual()) {
+            return null;
+        }
+
+        return encodedPolylineNode.asText();
+    }
+
     private Map<String, Object> buildLocationMap(LatLng coordinates) {
         Map<String, Object> latLng = new HashMap<>();
         latLng.put(GoogleConstants.PARAM_LATITUDE, coordinates.getLatitude());
@@ -308,19 +470,9 @@ public class GoogleMapConverter {
             Segment.SegmentBuilder builder = Segment.builder();
             builder.waypointOrder(waypointOrder);
 
-            JsonNode durationNode = stepNode.get(GoogleConstants.NODE_STATIC_DURATION);
-            if (durationNode != null && !durationNode.isNull()) {
-                builder.duration(parseDurationToSeconds(durationNode.asText()));
-            } else {
-                builder.duration(0.0);
-            }
+            builder.duration(getDuration(stepNode.get(GoogleConstants.NODE_STATIC_DURATION)));
 
-            JsonNode distanceNode = stepNode.get(GoogleConstants.NODE_DISTANCE_METERS);
-            if (distanceNode != null && !distanceNode.isNull()) {
-                builder.distance(distanceNode.asDouble());
-            } else {
-                builder.distance(0.0);
-            }
+            builder.distance(getDistance(stepNode.get(GoogleConstants.NODE_DISTANCE_METERS)));
 
             JsonNode startLocationNode = stepNode.path(GoogleConstants.NODE_START_LOCATION).get(GoogleConstants.NODE_LAT_LNG);
             if (startLocationNode != null && !startLocationNode.isMissingNode()) {
@@ -338,10 +490,7 @@ public class GoogleMapConverter {
                 }
             }
 
-            JsonNode polylineNode = stepNode.path(GoogleConstants.NODE_POLYLINE).get(GoogleConstants.NODE_ENCODED_POLYLINE);
-            if (polylineNode != null && !polylineNode.isNull()) {
-                builder.polyline(polylineNode.asText());
-            }
+            builder.polyline(getPolyline(stepNode.get(GoogleConstants.NODE_POLYLINE)));
 
             return builder.build();
 
@@ -374,6 +523,14 @@ public class GoogleMapConverter {
                 responseBuilder.endLocation(endLocation);
             }
         }
+    }
+
+    private LatLng getLatLngFromNode(JsonNode node) {
+        if (node == null) {
+            return null;
+        }
+
+        return createLatLngFromNode(node.get(GoogleConstants.NODE_LAT_LNG));
     }
 
     private LatLng createLatLngFromNode(JsonNode locationNode) {

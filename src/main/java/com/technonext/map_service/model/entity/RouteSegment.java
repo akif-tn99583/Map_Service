@@ -5,6 +5,8 @@ import org.springframework.data.cassandra.core.cql.PrimaryKeyType;
 import org.springframework.data.cassandra.core.mapping.PrimaryKeyColumn;
 import org.springframework.data.cassandra.core.mapping.Table;
 
+import java.time.Instant;
+
 @Getter
 @Setter
 @Builder
@@ -16,7 +18,9 @@ public class RouteSegment {
     @PrimaryKeyColumn(type = PrimaryKeyType.PARTITIONED, ordinal = 0)
     private String routeId;
     @PrimaryKeyColumn(ordinal = 1, type = PrimaryKeyType.CLUSTERED)
-    private int segment_index;
+    private int segmentOrder;
+    @PrimaryKeyColumn(ordinal = 2, type = PrimaryKeyType.CLUSTERED)
+    private Instant journeyDate;
 
     private double sourceLat;
     private double sourceLon;
@@ -26,5 +30,4 @@ public class RouteSegment {
     private Integer durationInSeconds;
     private String polyline;
     private Integer distanceInMeters;
-    private Integer staticDurationInSeconds;
 }

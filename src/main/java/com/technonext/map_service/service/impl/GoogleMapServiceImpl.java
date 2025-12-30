@@ -8,8 +8,11 @@ import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
 import com.technonext.map_service.model.dto.request.ReverseGeocodeRequest;
 import com.technonext.map_service.model.dto.response.LocationMarker;
 import com.technonext.map_service.model.dto.response.RouteResponseDto;
+import com.technonext.map_service.model.dto.response.RouteResponseV2;
+import com.technonext.map_service.model.enums.TravelMode;
 import com.technonext.map_service.model.google.SimpleGeocodingResponse;
 import com.technonext.map_service.service.GoogleMapService;
+import com.technonext.map_service.service.RouteDataService;
 import com.technonext.map_service.util.GoogleMapConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +35,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
     private final WebClient webClient;
     private final GoogleMapConverter googleMapConverter;
     private final MapProviderConfig config;
+    private final RouteDataService routeDataService;
 
     @Value("${google.maps.api-key}")
     private String apiKey;
@@ -88,7 +92,7 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
         boolean multiStoppageRequest = !CollectionUtils.isEmpty(request.getWaypoints());
         String fields = GoogleConstants.ROUTES_FIELD_MASK +
-                (multiStoppageRequest ? "," + GoogleConstants.ROUTES_FIELD_LEG_POLYLINE : "" );
+                (multiStoppageRequest ? "," + GoogleConstants.ROUTES_FIELD_MULTI_LEG : "");
 
         return callGoogleMaps(client -> client.post()
                 .uri(GoogleConstants.ROUTES_API_URL)
@@ -98,12 +102,18 @@ public class GoogleMapServiceImpl implements GoogleMapService {
                 .bodyValue(googleMapConverter.buildDirectionsRequest(request))
                 .retrieve()
                 .bodyToMono(String.class)
-                .map(googleMapConverter::parseRoutesApiToRouteResponseDto)
+                .map(resp -> processDirectionsResponse(resp, request.getMode()))
                 .doOnSuccess(routes -> log.info("Routes API successful: {} route(s)",
                         routes.getRoutes() != null ? routes.getRoutes().size() : 0))
                 .doOnError(error -> log.error("Routes API failed for route: ({},{}) to ({},{})",
                         request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                         request.getDestination().getLatitude(), request.getDestination().getLongitude(), error)));
+    }
+
+    private RouteResponseDto processDirectionsResponse(String response, TravelMode travelMode) {
+        RouteResponseV2 routeData = googleMapConverter.parseRoutesApiToRouteResponseDtoV2(response, travelMode);
+        CompletableFuture.runAsync(() -> routeDataService.saveRouteData(routeData));
+        return routeData.toRouteResponseDto();
     }
 
     private <T> CompletableFuture<T> callGoogleMaps(Function<WebClient, Mono<T>> apiCall) {

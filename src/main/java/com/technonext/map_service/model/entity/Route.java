@@ -25,14 +25,16 @@ public class Route {
     private String destinationH3IndexRes9;
     @PrimaryKeyColumn(ordinal = 3, type = PrimaryKeyType.CLUSTERED)
     private TravelMode travelMode;
+    @PrimaryKeyColumn(ordinal = 4, type = PrimaryKeyType.CLUSTERED)
+    private Instant journeyDate;
 
     private double sourceLat;
     private double sourceLon;
     private double destinationLat;
     private double destinationLon;
 
-    private Instant journeyDate;
-    private Integer durationInMinutes;
+    private Integer durationInSeconds;
+    private Integer idealDurationInSeconds;
     private String polyline;
     private Integer distanceInMeters;
 
