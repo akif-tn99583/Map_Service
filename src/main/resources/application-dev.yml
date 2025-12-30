@@ -87,7 +87,8 @@ spring:
 
 
   cassandra:
-    contact-points: ${SPRING_CASSANDRA_HOST:192.168.169.104}
+#    contact-points: ${SPRING_CASSANDRA_HOST:192.168.169.104}
+    contact-points: localhost
     port: ${SPRING_CASSANDRA_PORT:9042}
     username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
     password: ${SPRING_CASSANDRA_PASSWORD:#CasndraDb@dm!nL0v3#}

@@ -5,8 +5,8 @@ import com.technonext.map_service.model.common.PaginatedResponse;
 import com.technonext.map_service.model.dto.request.PlaceCreateRequest;
 import com.technonext.map_service.model.dto.request.PlaceUpdateRequest;
 import com.technonext.map_service.model.dto.response.PlaceResponse;
-import com.technonext.map_service.model.entity.PlaceEntity;
-import com.technonext.map_service.repository.PlaceRepository;
+import com.technonext.map_service.model.entity.PlacePopularity;
+import com.technonext.map_service.repository.PlacePopularityRepository;
 import com.technonext.map_service.service.PlaceManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @Transactional
 public class PlaceManagementServiceImpl implements PlaceManagementService {
 
-    private final PlaceRepository placeRepository;
+    private final PlacePopularityRepository placeRepository;
 
     @Override
     public PlaceResponse create(PlaceCreateRequest request) {
@@ -35,7 +35,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
             );
         }
 
-        PlaceEntity entity = PlaceEntity.builder()
+        PlacePopularity entity = PlacePopularity.builder()
                 .placeId(request.placeId())
                 .name(request.name())
                 .latitude(request.latitude())
@@ -44,7 +44,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
                 .popularityUpdatedAt(LocalDateTime.now())
                 .build();
 
-        PlaceEntity saved = placeRepository.save(entity);
+        PlacePopularity saved = placeRepository.save(entity);
 
         log.info("Place created successfully with placeId={}", saved.getPlaceId());
         return toResponse(saved);
@@ -54,7 +54,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
     public PlaceResponse update(String placeId, PlaceUpdateRequest request) {
         log.info("Updating place with placeId={}", placeId);
 
-        PlaceEntity entity = placeRepository.findByPlaceId(placeId)
+        PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
                         new ServiceException("Place not found with placeId=" + placeId)
                 );
@@ -65,7 +65,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
         entity.setPopularity(request.popularity());
         entity.setPopularityUpdatedAt(LocalDateTime.now());
 
-        PlaceEntity saved = placeRepository.save(entity);
+        PlacePopularity saved = placeRepository.save(entity);
 
         log.info("Place updated successfully with placeId={}", placeId);
         return toResponse(saved);
@@ -76,7 +76,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
     public PlaceResponse getByPlaceId(String placeId) {
         log.debug("Fetching place with placeId={}", placeId);
 
-        PlaceEntity entity = placeRepository.findByPlaceId(placeId)
+        PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
                         new ServiceException("Place not found with placeId=" + placeId)
                 );
@@ -101,7 +101,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
     public void deleteByPlaceId(String placeId) {
         log.warn("Deleting place with placeId={}", placeId);
 
-        PlaceEntity entity = placeRepository.findByPlaceId(placeId)
+        PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
                         new ServiceException("Place not found with placeId=" + placeId)
                 );
@@ -111,7 +111,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
         log.info("Place deleted successfully with placeId={}", placeId);
     }
 
-    private PlaceResponse toResponse(PlaceEntity entity) {
+    private PlaceResponse toResponse(PlacePopularity entity) {
         return new PlaceResponse(
                 entity.getPlaceId(),
                 entity.getName(),

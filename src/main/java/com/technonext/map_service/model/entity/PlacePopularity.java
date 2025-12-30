@@ -6,13 +6,13 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "places")
+@Table(name = "places_popularity")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PlaceEntity {
+public class PlacePopularity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,10 +45,10 @@ public class PlaceEntity {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "created_by", nullable = false, length = 128, updatable = false)
+    @Column(name = "created_by", length = 128, updatable = false)
     private String createdBy;
 
-    @Column(name = "updated_by", nullable = false, length = 128)
+    @Column(name = "updated_by", length = 128)
     private String updatedBy;
 
     @PrePersist
