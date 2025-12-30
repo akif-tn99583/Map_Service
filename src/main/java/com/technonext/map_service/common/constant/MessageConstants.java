@@ -4,4 +4,11 @@ public class MessageConstants {
     public static class MapsController {
         public static final String MAP_DATA_FETCHED = "Map data fetched successfully";
     }
+
+    public static class PlaceManagement {
+        public static final String PLACE_CREATED = "Place created successfully";
+        public static final String PLACE_UPDATED = "Place updated successfully";
+        public static final String PLACE_FETCHED = "Place fetched successfully";
+        public static final String PLACE_DELETED = "Place deleted successfully";
+    }
 }
