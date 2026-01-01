@@ -78,6 +78,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity saved = placeRepository.save(entity);
 
+        log.info("Publishing PlacePopularityChangedEvent for placeId={}", saved.getPlaceId());
         eventPublisher.publishEvent(
                 new PlacePopularityChangedEvent(saved.getPlaceId())
         );

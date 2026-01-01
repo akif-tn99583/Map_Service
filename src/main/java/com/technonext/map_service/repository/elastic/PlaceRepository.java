@@ -10,7 +10,4 @@ public interface PlaceRepository extends ElasticsearchRepository<Place,String>, 
 
     List<Place> findAllByPlaceIdIn(Collection<String> placeIds);
 
-    boolean existsByPlaceId(String placeId);
-
-    void updatePopularity(String placeId, Integer popularity);
 }

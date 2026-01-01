@@ -6,7 +6,6 @@ import co.elastic.clients.elasticsearch._types.GeoDistanceType;
 import co.elastic.clients.elasticsearch._types.GeoLocation;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
-import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import com.technonext.map_service.common.constant.ApplicationConstants;
@@ -14,18 +13,19 @@ import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.*;
 
-import static org.springframework.data.repository.init.ResourceReader.Type.JSON;
-
 @Component
 @RequiredArgsConstructor
 public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
     private final ElasticsearchClient elasticsearchClient;
+
+    private final String indexName = "places";
 
     @Override
     public List<Place> searchPlaces(PlaceSearchParams searchParams) {
@@ -47,7 +47,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
 
         try {
             return elasticsearchClient.search(
-                            s -> s.index("places")
+                            s -> s.index(indexName)
                                     .query(scoreQuery)
                                     .size(searchParams.getLimit()),
                             Place.class)
@@ -123,7 +123,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                 .boostMode(FunctionBoostMode.Multiply))._toQuery();
 
         try {
-            return elasticsearchClient.search(s -> s.index("places").query(query)
+            return elasticsearchClient.search(s -> s.index(indexName).query(query)
                             .size(1), Place.class)
                     .hits()
                     .hits()
@@ -141,27 +141,47 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
             return;
         }
 
-        for (PopularityUpdate update : updates) {
-            try {
-                elasticsearchClient.updateByQuery(u -> u
-                        .index("places")
-                        .query(q -> q
-                                .term(t -> t
-                                        .field("placeId")
-                                        .value(update.placeId())
+        try {
+            elasticsearchClient.bulk(b -> {
+                updates.forEach(update ->
+                        b.operations(op -> op.update(u -> u
+                                .index(indexName)
+                                .id(update.placeId())
+                                .action(a -> a
+                                        .script(s -> s
+                                                .source("ctx._source.popularity = params.popularity")
+                                                .lang("painless")
+                                                .params("popularity",
+                                                        JsonData.of(update.popularity()))
+                                        )
                                 )
-                        )
-                        .script(s -> s
-                                .source("ctx._source.popularity = params.popularity")
-                                .lang("painless")
-                                .params("popularity", JsonData.of(update.popularity()))
-                        )
+                        ))
                 );
-            } catch (IOException e) {
-                throw new RuntimeException(
-                        "Failed to update popularity for placeId=" + update.placeId(), e
-                );
-            }
+                return b;
+            });
+        } catch (IOException e) {
+            throw new RuntimeException("Bulk popularity update failed", e);
+        }
+    }
+
+    @Override
+    public void updatePopularity(String id, Integer popularity) {
+
+        if (StringUtils.isBlank(id)) {
+            throw new IllegalArgumentException("id cannot be null or empty");
+        }
+
+        if (popularity == null || popularity < 0) {
+            throw new IllegalArgumentException("popularity must be a non-negative integer");
+        }
+        
+
+        try {
+            elasticsearchClient.update(u -> u.index(indexName).id(id).doc(Map.of("popularity", popularity)), Void.class);
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    String.format("Failed to update popularity for placeId: %s", id), e);
         }
     }
 
@@ -174,7 +194,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
 
         try {
             SearchResponse<Place> response = elasticsearchClient.search(s -> s
-                            .index("places")
+                            .index(indexName)
                             .size(placeIds.size())
                             .source(src -> src
                                     .filter(f -> f
@@ -206,6 +226,25 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         }
     }
 
+    @Override
+    public String findEsIdByPlaceId(String placeId) {
+        try {
+            SearchResponse<Void> response = elasticsearchClient.search(s -> s
+                            .index(indexName)   // your index
+                            .size(1)
+                            .query(q -> q.term(t -> t.field("placeId").value(placeId))),
+                    Void.class
+            );
 
+            if (response.hits().hits().isEmpty()) {
+                return null;
+            }
+
+            return response.hits().hits().getFirst().id();
+        } catch (IOException ex){
+            throw new RuntimeException("Failed to fetch ES id for placeId: " + placeId, ex);
+        }
+
+    }
 
 }

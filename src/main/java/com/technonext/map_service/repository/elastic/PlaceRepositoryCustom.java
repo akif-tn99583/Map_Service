@@ -10,10 +10,9 @@ import java.util.Optional;
 
 public interface PlaceRepositoryCustom {
     List<Place> searchPlaces(PlaceSearchParams searchParams);
-
     Optional<Place> findPlaceByLocation(GeoPoint location, double radiusInKm);
-
     List<String> findExistingPlaceIds(Collection<String> placeIds);
-
+    String findEsIdByPlaceId(String placeId);
     void bulkUpdatePopularity(List<PopularityUpdate> updates);
+    void updatePopularity(String placeId, Integer popularity);
 }

@@ -16,6 +16,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional(readOnly = true)
 public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncService {
 
     private final PlaceRepository elasticPlaceRepository;
@@ -93,13 +94,14 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
 
 
     private void syncIfExistsInEs(PlacePopularity place) {
-        if (elasticPlaceRepository.existsByPlaceId(place.getPlaceId())) {
+        String esId = elasticPlaceRepository.findEsIdByPlaceId(place.getPlaceId());
+        if (esId == null) {
             log.debug("Place not found in ES, skipping placeId={}", place.getPlaceId());
             return;
         }
 
         elasticPlaceRepository.updatePopularity(
-                place.getPlaceId(),
+                esId,
                 place.getPopularity()
         );
 
@@ -111,7 +113,9 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
 
     // single force sync remove later if not required
     private void forceSync(PlacePopularity place) {
-        if (elasticPlaceRepository.existsByPlaceId(place.getPlaceId())) {
+        String esId = elasticPlaceRepository.findEsIdByPlaceId(place.getPlaceId());
+        if (esId == null) {
+            log.debug("Place not found in ES, skipping force sync placeId={}", place.getPlaceId());
             return;
         }
 

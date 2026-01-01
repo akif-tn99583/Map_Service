@@ -21,6 +21,7 @@ public class PlacePopularitySyncListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onChange(PlacePopularityChangedEvent event) {
+        log.info("PlacePopularityChangedEvent: {}", event);
         taskExecutor.execute(() ->
                 syncService.syncByPlaceId(event.placeId())
         );
