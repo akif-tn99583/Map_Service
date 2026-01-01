@@ -3,7 +3,7 @@ package com.technonext.map_service.service.impl;
 import com.technonext.map_service.model.entity.PlacePopularity;
 import com.technonext.map_service.repository.PlacePopularityRepository;
 import com.technonext.map_service.repository.elastic.PlaceRepository;
-import com.technonext.map_service.repository.elastic.PopularityUpdate;
+import com.technonext.map_service.repository.params.PopularityUpdate;
 import com.technonext.map_service.service.PlacePopularitySyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

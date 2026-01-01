@@ -11,9 +11,9 @@ import co.elastic.clients.json.JsonData;
 import com.technonext.map_service.common.constant.ApplicationConstants;
 import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
+import com.technonext.map_service.repository.params.PopularityUpdate;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 import org.springframework.stereotype.Component;
 
