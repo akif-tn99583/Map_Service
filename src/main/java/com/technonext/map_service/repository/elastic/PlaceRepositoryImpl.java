@@ -146,7 +146,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                 updates.forEach(update ->
                         b.operations(op -> op.update(u -> u
                                 .index(indexName)
-                                .id(update.placeId())
+                                .id(update.placeEsId())
                                 .action(a -> a
                                         .script(s -> s
                                                 .source("ctx._source.popularity = params.popularity")
@@ -246,5 +246,46 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         }
 
     }
+
+
+    @Override
+    public Map<String, String> findEsIdByPlaceIds(Collection<String> placeIds) {
+        if (placeIds == null || placeIds.isEmpty()) {
+            return Map.of();
+        }
+
+        try {
+            SearchResponse<Void> response = elasticsearchClient.search(s -> s
+                            .index(indexName)
+                            .size(placeIds.size())
+                            .source(src -> src.fetch(false))
+                            .fields(fields -> fields.field("placeId"))
+                            .query(q -> q.terms(t -> t
+                                    .field("placeId")
+                                    .terms(TermsQueryField.of(tf ->
+                                            tf.value(placeIds.stream().map(FieldValue::of).toList())
+                                    ))
+                            )),
+                    Void.class
+            );
+
+            Map<String, String> result = new HashMap<>();
+            for (Hit<Void> hit : response.hits().hits()) {
+                String esId = hit.id();
+                JsonData placeIdData = hit.fields().get("placeId");
+                if (placeIdData == null) {
+                    continue;
+                }
+
+                String placeId = placeIdData.to(String.class);
+                result.put(placeId, esId);
+            }
+            return result;
+
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to fetch ES ids by placeIds", e);
+        }
+    }
+
 
 }

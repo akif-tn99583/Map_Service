@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -28,38 +29,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
         List<PlacePopularity> pending =
                 popularityRepository.findPlacesWithUnsyncedPopularity();
 
-        if (pending.isEmpty()) {
-            return;
-        }
-
-        List<String> placeIds = pending.stream()
-                .map(PlacePopularity::getPlaceId)
-                .toList();
-
-        List<String> existingPlaceIds =
-                elasticPlaceRepository.findExistingPlaceIds(placeIds);
-
-        if (existingPlaceIds.isEmpty()) {
-            return;
-        }
-
-        List<PopularityUpdate> updates = pending.stream()
-                .filter(p -> existingPlaceIds.contains(p.getPlaceId()))
-                .map(p -> new PopularityUpdate(p.getPlaceId(), p.getPopularity()))
-                .toList();
-
-        if (updates.isEmpty()) {
-            return;
-        }
-
-        elasticPlaceRepository.bulkUpdatePopularity(updates);
-
-        LocalDateTime now = LocalDateTime.now();
-        pending.stream()
-                .filter(p -> existingPlaceIds.contains(p.getPlaceId()))
-                .forEach(p -> p.setPopularitySyncedAt(now));
-
-        popularityRepository.saveAll(pending);
+        syncBatch(pending, "syncPending");
     }
 
 
@@ -76,20 +46,53 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
         List<PlacePopularity> all =
                 popularityRepository.findAll();
 
-        if (all.isEmpty()) {
+        syncBatch(all, "syncAll");
+    }
+
+    private void syncBatch(List<PlacePopularity> batch, String logPrefix) {
+        if (batch.isEmpty()) {
             return;
         }
 
-        List<PopularityUpdate> updates = all.stream()
-                .map(p -> new PopularityUpdate(p.getPlaceId(), p.getPopularity()))
+        List<String> placeIds = batch.stream()
+                .map(PlacePopularity::getPlaceId)
                 .toList();
+
+        Map<String, String> esIdByPlaceId =
+                elasticPlaceRepository.findEsIdByPlaceIds(placeIds);
+
+        if (esIdByPlaceId.isEmpty()) {
+            return;
+        }
+
+        List<PopularityUpdate> updates = batch.stream()
+                .filter(p -> esIdByPlaceId.containsKey(p.getPlaceId()))
+                .map(p -> new PopularityUpdate(
+                        esIdByPlaceId.get(p.getPlaceId()),
+                        p.getPopularity()
+                ))
+                .toList();
+
+        if (updates.isEmpty()) {
+            return;
+        }
 
         elasticPlaceRepository.bulkUpdatePopularity(updates);
 
         LocalDateTime now = LocalDateTime.now();
-        all.forEach(p -> p.setPopularitySyncedAt(now));
+        List<PlacePopularity> synced = batch.stream()
+                .filter(p -> esIdByPlaceId.containsKey(p.getPlaceId()))
+                .peek(p -> p.setPopularitySyncedAt(now))
+                .toList();
 
-        popularityRepository.saveAll(all);
+        popularityRepository.saveAll(synced);
+
+        log.info(
+                "{} completed: total={}, synced={}",
+                logPrefix,
+                batch.size(),
+                synced.size()
+        );
     }
 
 
@@ -120,7 +123,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
         }
 
         elasticPlaceRepository.updatePopularity(
-                place.getPlaceId(),
+                esId,
                 place.getPopularity()
         );
 
