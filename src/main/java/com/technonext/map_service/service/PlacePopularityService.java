@@ -11,6 +11,6 @@ public interface PlacePopularityService {
     PlaceResponse create(PlaceCreateRequest request);
     PlaceResponse update(String placeId, PlaceUpdateRequest request);
     PlaceResponse getByPlaceId(String placeId);
-    PaginatedResponse<PlaceResponse> getAll(Pageable pageable);
+    PaginatedResponse<PlaceResponse> getAll(Pageable pageable, String query);
     void deleteByPlaceId(String placeId);
 }

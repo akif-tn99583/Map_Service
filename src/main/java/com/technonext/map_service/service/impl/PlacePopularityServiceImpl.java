@@ -103,12 +103,12 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
     @Override
     @Transactional(readOnly = true)
-    public PaginatedResponse<PlaceResponse> getAll(Pageable pageable) {
+    public PaginatedResponse<PlaceResponse> getAll(Pageable pageable, String query) {
         log.debug("Fetching places with pagination: page={}, size={}",
                 pageable.getPageNumber(), pageable.getPageSize());
 
         Page<PlaceResponse> page = placeRepository
-                .findAll(pageable)
+                .search(query, pageable)
                 .map(this::toResponse);
 
         return PaginatedResponse.from(page);

@@ -73,12 +73,13 @@ public class PlacePopularityController {
     @Operation(summary = "Get All Places")
     @GetMapping(AppRoutes.PlaceManagementController.GET_ALL)
     public ResponseEntity<ApiResponse<PaginatedResponse<PlaceResponse>>> getAll(
+            @RequestParam(required = false) String query,
             @PageableDefault Pageable pageable) {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
                         MessageConstants.PlaceManagement.PLACE_FETCHED,
-                        placeManagementService.getAll(pageable)
+                        placeManagementService.getAll(pageable, query)
                 )
         );
     }
