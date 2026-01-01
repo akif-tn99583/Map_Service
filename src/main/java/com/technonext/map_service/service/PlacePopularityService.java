@@ -6,7 +6,7 @@ import com.technonext.map_service.model.dto.request.PlaceUpdateRequest;
 import com.technonext.map_service.model.dto.response.PlaceResponse;
 import org.springframework.data.domain.Pageable;
 
-public interface PlaceManagementService {
+public interface PlacePopularityService {
 
     PlaceResponse create(PlaceCreateRequest request);
     PlaceResponse update(String placeId, PlaceUpdateRequest request);

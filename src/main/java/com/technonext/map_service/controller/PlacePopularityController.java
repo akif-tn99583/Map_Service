@@ -7,7 +7,7 @@ import com.technonext.map_service.model.common.PaginatedResponse;
 import com.technonext.map_service.model.dto.request.PlaceCreateRequest;
 import com.technonext.map_service.model.dto.request.PlaceUpdateRequest;
 import com.technonext.map_service.model.dto.response.PlaceResponse;
-import com.technonext.map_service.service.PlaceManagementService;
+import com.technonext.map_service.service.PlacePopularityService;
 import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,9 +26,9 @@ import org.springframework.web.bind.annotation.*;
         name = "Place Management API",
         description = "Admin and ops APIs for managing places"
 )
-public class PlaceManagementController {
+public class PlacePopularityController {
 
-    private final PlaceManagementService placeManagementService;
+    private final PlacePopularityService placeManagementService;
 
     @Operation(summary = "Create Place")
     @PostMapping(AppRoutes.PlaceManagementController.CREATE)

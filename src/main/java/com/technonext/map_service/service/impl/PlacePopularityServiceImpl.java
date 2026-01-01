@@ -7,7 +7,7 @@ import com.technonext.map_service.model.dto.request.PlaceUpdateRequest;
 import com.technonext.map_service.model.dto.response.PlaceResponse;
 import com.technonext.map_service.model.entity.PlacePopularity;
 import com.technonext.map_service.repository.PlacePopularityRepository;
-import com.technonext.map_service.service.PlaceManagementService;
+import com.technonext.map_service.service.PlacePopularityService;
 import com.technonext.map_service.service.event.PlacePopularityChangedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 @Slf4j
 @Transactional(readOnly = true)
-public class PlaceManagementServiceImpl implements PlaceManagementService {
+public class PlacePopularityServiceImpl implements PlacePopularityService {
 
     private final PlacePopularityRepository placeRepository;
     private final ApplicationEventPublisher eventPublisher;
