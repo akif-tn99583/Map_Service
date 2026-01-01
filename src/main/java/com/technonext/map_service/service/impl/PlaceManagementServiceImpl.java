@@ -9,8 +9,12 @@ import com.technonext.map_service.model.entity.PlacePopularity;
 import com.technonext.map_service.repository.PlacePopularityRepository;
 import com.technonext.map_service.service.PlaceManagementService;
 import com.technonext.map_service.service.PlacePopularitySyncService;
+import com.technonext.map_service.service.event.PlacePopularityChangedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,6 +30,7 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
 
     private final PlacePopularityRepository placeRepository;
     private final PlacePopularitySyncService placePopularitySyncService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @Override
@@ -49,7 +54,11 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
 
         PlacePopularity saved = placeRepository.save(entity);
 
-        placePopularitySyncService.syncByPlaceId(saved.getPlaceId());
+        eventPublisher.publishEvent(
+                new PlacePopularityChangedEvent(saved.getPlaceId())
+        );
+
+
 
         log.info("Place created successfully with placeId={}", saved.getPlaceId());
         return toResponse(saved);
@@ -73,7 +82,11 @@ public class PlaceManagementServiceImpl implements PlaceManagementService {
 
         PlacePopularity saved = placeRepository.save(entity);
 
-        placePopularitySyncService.syncByPlaceId(saved.getPlaceId());
+        eventPublisher.publishEvent(
+                new PlacePopularityChangedEvent(saved.getPlaceId())
+        );
+
+
 
         log.info("Place updated successfully with placeId={}", placeId);
         return toResponse(saved);
