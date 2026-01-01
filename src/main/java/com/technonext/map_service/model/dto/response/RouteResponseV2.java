@@ -20,7 +20,7 @@ public class RouteResponseV2 {
     private String polyline;        // Encoded polyline for entire route
     private List<RouteDtoV2> routes; // Individual segments/steps
 
-    public RouteResponseDto toRouteResponseDto() {
+    public RouteResponseDto toRouteResponseDto(String source) {
         List<RouteDto> routes = this.routes.stream()
                 .map(route -> (RouteDto) RouteDto.builder()
                         .polyline(route.getPolyline())
@@ -40,6 +40,7 @@ public class RouteResponseV2 {
                 .toList();
         return RouteResponseDto.builder()
                 .routes(routes)
+                .source(source)
                 .startLocation(startLocation)
                 .endLocation(endLocation)
                 .build();
