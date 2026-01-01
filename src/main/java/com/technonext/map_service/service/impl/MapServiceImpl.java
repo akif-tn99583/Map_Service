@@ -113,9 +113,6 @@ public class MapServiceImpl implements MapService {
                         result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty())
         );
 
-//        if (resp.getSource() == ServiceCallType.GOOGLE_MAP) {
-//        }
-
         return resp.getResult();
     }
 

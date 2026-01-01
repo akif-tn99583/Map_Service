@@ -147,14 +147,6 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
                                 b.operations(op -> op.update(u -> u
                                                 .index(indexName)
                                                 .id(update.placeEsId())
-//                                .action(a -> a
-//                                        .script(s -> s
-//                                                .source("ctx._source.popularity = params.popularity")
-//                                                .lang("painless")
-//                                                .params("popularity",
-//                                                        JsonData.of(update.popularity()))
-//                                        )
-//                                )
                                                 .action(a -> a.doc(Map.of("popularity", update.popularity())))
                                 ))
                 );
