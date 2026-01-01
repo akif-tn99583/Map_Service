@@ -58,8 +58,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
                 .map(PlacePopularity::getPlaceId)
                 .toList();
 
-        Map<String, String> esIdByPlaceId =
-                elasticPlaceRepository.findEsIdByPlaceIds(placeIds);
+        Map<String, String> esIdByPlaceId = elasticPlaceRepository.findEsIdByPlaceIds(placeIds);
 
         if (esIdByPlaceId.isEmpty()) {
             return;

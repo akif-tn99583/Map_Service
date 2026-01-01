@@ -136,26 +136,27 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
     }
 
     @Override
-    public void bulkUpdatePopularity(List<PopularityUpdate> updates) {
-        if (updates == null || updates.isEmpty()) {
+    public void bulkUpdatePopularity(List<PopularityUpdate> placeUpdates) {
+        if (placeUpdates == null || placeUpdates.isEmpty()) {
             return;
         }
 
         try {
             elasticsearchClient.bulk(b -> {
-                updates.forEach(update ->
-                        b.operations(op -> op.update(u -> u
-                                .index(indexName)
-                                .id(update.placeEsId())
-                                .action(a -> a
-                                        .script(s -> s
-                                                .source("ctx._source.popularity = params.popularity")
-                                                .lang("painless")
-                                                .params("popularity",
-                                                        JsonData.of(update.popularity()))
-                                        )
-                                )
-                        ))
+                placeUpdates.forEach(update ->
+                                b.operations(op -> op.update(u -> u
+                                                .index(indexName)
+                                                .id(update.placeEsId())
+//                                .action(a -> a
+//                                        .script(s -> s
+//                                                .source("ctx._source.popularity = params.popularity")
+//                                                .lang("painless")
+//                                                .params("popularity",
+//                                                        JsonData.of(update.popularity()))
+//                                        )
+//                                )
+                                                .action(a -> a.doc(Map.of("popularity", update.popularity())))
+                                ))
                 );
                 return b;
             });
@@ -174,7 +175,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
         if (popularity == null || popularity < 0) {
             throw new IllegalArgumentException("popularity must be a non-negative integer");
         }
-        
+
 
         try {
             elasticsearchClient.update(u -> u.index(indexName).id(id).doc(Map.of("popularity", popularity)), Void.class);
@@ -215,10 +216,8 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
             return response.hits()
                     .hits()
                     .stream()
-                    .map(hit -> {
-                        assert hit.source() != null;
-                        return hit.source().getPlaceId();
-                    })
+                    .filter(hit -> hit.source() != null)
+                    .map(hit -> hit.source().getPlaceId())
                     .toList();
 
         } catch (IOException e) {
@@ -241,7 +240,7 @@ public class PlaceRepositoryImpl implements PlaceRepositoryCustom {
             }
 
             return response.hits().hits().getFirst().id();
-        } catch (IOException ex){
+        } catch (IOException ex) {
             throw new RuntimeException("Failed to fetch ES id for placeId: " + placeId, ex);
         }
 
