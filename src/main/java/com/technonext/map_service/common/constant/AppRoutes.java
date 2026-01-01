@@ -30,4 +30,20 @@ public class AppRoutes {
         private static final String MIGRATE = "migrate";
         public static final String MIGRATE_PLACES = MIGRATE +  "/places";
     }
+
+    public static class PlaceManagementController {
+        public static final String ROOT_URL = API_BASE + "/place-management";
+        public static final String CREATE = ROOT_URL + "/create";
+        public static final String UPDATE = ROOT_URL + "/update";
+        public static final String GET_BY_PLACE_ID = ROOT_URL + "/get-by-place-id";
+        public static final String GET_ALL = ROOT_URL + "/get-all";
+        public static final String DELETE_BY_PLACE_ID = ROOT_URL + "/delete-by-place-id";
+    }
+
+    public static class PlacePopularitySyncController {
+        public static final String ROOT_URL = API_BASE + "/place-popularity-sync";
+        public static final String SYNC_PENDING = ROOT_URL + "/sync-pending";
+        public static final String SYNC_BY_PLACE_ID = ROOT_URL + "/sync-by-place-id";
+        public static final String SYNC_ALL = ROOT_URL + "/sync-all";
+    }
 }
