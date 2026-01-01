@@ -29,7 +29,6 @@ import java.time.LocalDateTime;
 public class PlaceManagementServiceImpl implements PlaceManagementService {
 
     private final PlacePopularityRepository placeRepository;
-    private final PlacePopularitySyncService placePopularitySyncService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
