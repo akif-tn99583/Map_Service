@@ -28,6 +28,7 @@ map:
     reverse-geocode: ${MAP_GOOGLE_REVERSE_GEOCODE:true}
     geocode: ${MAP_GOOGLE_GEOCODE:true}
     directions: ${MAP_GOOGLE_DIRECTIONS:true}
+    route-save: ${MAP_GOOGLE_DIRECTIONS_SAVE:true}
   local-db:
     reverse-geocode: ${MAP_LOCAL_REVERSE_GEOCODE:true}
     geocode: ${MAP_LOCAL_GEOCODE:true}
