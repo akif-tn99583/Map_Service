@@ -2,6 +2,7 @@ package com.technonext.map_service.repository.elastic;
 
 import com.technonext.map_service.model.entity.Place;
 import com.technonext.map_service.model.params.PlaceSearchParams;
+import com.technonext.map_service.repository.params.PopularityUpdate;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 
 import java.util.Collection;

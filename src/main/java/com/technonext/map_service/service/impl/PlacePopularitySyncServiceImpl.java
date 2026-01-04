@@ -3,14 +3,15 @@ package com.technonext.map_service.service.impl;
 import com.technonext.map_service.model.entity.PlacePopularity;
 import com.technonext.map_service.repository.PlacePopularityRepository;
 import com.technonext.map_service.repository.elastic.PlaceRepository;
-import com.technonext.map_service.repository.elastic.PopularityUpdate;
+import com.technonext.map_service.repository.params.PopularityUpdate;
 import com.technonext.map_service.service.PlacePopularitySyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -78,7 +79,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
 
         elasticPlaceRepository.bulkUpdatePopularity(updates);
 
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         List<PlacePopularity> synced = batch.stream()
                 .filter(p -> esIdByPlaceId.containsKey(p.getPlaceId()))
                 .peek(p -> p.setPopularitySyncedAt(now))
@@ -107,7 +108,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
                 place.getPopularity()
         );
 
-        place.setPopularitySyncedAt(LocalDateTime.now());
+        place.setPopularitySyncedAt(Instant.now());
         popularityRepository.save(place);
 
         log.info("Popularity synced for placeId={}", place.getPlaceId());
@@ -126,7 +127,7 @@ public class PlacePopularitySyncServiceImpl implements PlacePopularitySyncServic
                 place.getPopularity()
         );
 
-        place.setPopularitySyncedAt(LocalDateTime.now());
+        place.setPopularitySyncedAt(Instant.now());
         popularityRepository.save(place);
     }
 }
