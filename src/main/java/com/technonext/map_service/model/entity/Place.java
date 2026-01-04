@@ -13,7 +13,6 @@ import org.springframework.data.elasticsearch.annotations.*;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @SuperBuilder
