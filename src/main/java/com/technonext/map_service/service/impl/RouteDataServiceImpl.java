@@ -86,8 +86,7 @@ public class RouteDataServiceImpl implements RouteDataService {
     private String getRouteId(LatLng sourceLatLng, LatLng destLatLng, TravelMode travelMode) {
         String sourceH3 = h3Service.getCellIndexFromLatLon(sourceLatLng.getLatitude(), sourceLatLng.getLongitude());
         String destinationH3 = h3Service.getCellIndexFromLatLon(destLatLng.getLatitude(), destLatLng.getLongitude());
-        String key = String.format("%s|%s|%s",
-                sourceH3, destinationH3, travelMode.getTnMapsValue());
+        String key = String.format("%s|%s|%s", sourceH3, destinationH3, travelMode.name());
         try {
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
