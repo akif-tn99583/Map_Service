@@ -21,9 +21,11 @@ public final class GoogleConstants {
     // Field masks
     public static final String PLACES_FIELD_MASK = "places.id,places.displayName,places.formattedAddress,places.location,places.types";
     public static final String ROUTES_FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline," +
-            "routes.legs.startLocation,routes.legs.endLocation," +
+            "routes.legs.startLocation,routes.legs.endLocation,routes.legs.duration,routes.legs.staticDuration," +
             "routes.legs.steps.staticDuration,routes.legs.steps.distanceMeters,routes.legs.steps.polyline.encodedPolyline," +
             "routes.legs.steps.startLocation,routes.legs.steps.endLocation";
+
+    public static final String ROUTES_FIELD_MULTI_LEG = "routes.legs.polyline.encodedPolyline";
 
     // Request parameters
     public static final String PARAM_LATLNG = "latlng";

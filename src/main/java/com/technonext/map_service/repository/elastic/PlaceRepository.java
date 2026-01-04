@@ -9,4 +9,5 @@ import java.util.List;
 public interface PlaceRepository extends ElasticsearchRepository<Place,String>, PlaceRepositoryCustom {
 
     List<Place> findAllByPlaceIdIn(Collection<String> placeIds);
+
 }

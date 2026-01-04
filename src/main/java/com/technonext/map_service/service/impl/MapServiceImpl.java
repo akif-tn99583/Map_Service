@@ -38,6 +38,7 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public LocationMarker getReverseGeocode(ReverseGeocodeRequest request) {
+        var configProviders = mapServiceProperties.getProviders();
         ResultWrapper<LocationMarker> resultWrapper = executeWithFallbacks(
                 "Reverse geocode",
                 ServiceCallWithInfo.of(
@@ -48,16 +49,16 @@ public class MapServiceImpl implements MapService {
                 ServiceCallWithInfo.of(
                         ServiceCallType.TN_MAP,
                         () -> tnMapService.reverseGeocode(request),
-                        null,
+                        configProviders.getTnMaps(),
                         Objects::nonNull),
                 ServiceCallWithInfo.of(
                         ServiceCallType.GOOGLE_MAP,
                         () -> googleMapService.reverseGeocode(request),
-                        null,
+                        configProviders.getGoogleMaps(),
                         Objects::nonNull)
         );
 
-        if (resultWrapper.isSaveInLocal()) {
+        if (resultWrapper.getSource() != ServiceCallType.LOCAL_CACHE) {
             localMapService.writeToLocalDbAsync(List.of(resultWrapper.getResult()));
         }
 
@@ -66,6 +67,7 @@ public class MapServiceImpl implements MapService {
 
     @Override
     public List<LocationMarker> getGeocode(PlaceSearchRequest request) {
+        var configProviders = mapServiceProperties.getProviders();
         ResultWrapper<List<LocationMarker>> resultWrapper = executeWithFallbacks(
                 "Geocode",
                 ServiceCallWithInfo.of(
@@ -76,16 +78,16 @@ public class MapServiceImpl implements MapService {
                 ServiceCallWithInfo.of(
                         ServiceCallType.TN_MAP,
                         () -> tnMapService.geocode(request),
-                        null,
+                        configProviders.getTnMaps(),
                         (result) -> !CollectionUtils.isEmpty(result)),
                 ServiceCallWithInfo.of(
                         ServiceCallType.GOOGLE_MAP,
                         () -> googleMapService.geocode(request),
-                        null,
+                        configProviders.getGoogleMaps(),
                         (result) -> !CollectionUtils.isEmpty(result))
         );
 
-        if (resultWrapper.isSaveInLocal()) {
+        if (resultWrapper.getSource() != ServiceCallType.LOCAL_CACHE) {
             localMapService.writeToLocalDbAsync(resultWrapper.getResult());
         }
 
@@ -98,13 +100,20 @@ public class MapServiceImpl implements MapService {
                 request.getOrigin().getLatitude(), request.getOrigin().getLongitude(),
                 request.getDestination().getLatitude(), request.getDestination().getLongitude(),
                 request.getMode(), request.getWaypoints() != null ? request.getWaypoints().size() : 0);
-
-        return executeWithDualFallback(
+        var configProviders = mapServiceProperties.getProviders();
+        var resp = executeWithFallbacks(
                 "Directions",
-                () -> tnMapService.getDirections(request),
-                () -> googleMapService.getDirections(request),
-                result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()
+                ServiceCallWithInfo.of(ServiceCallType.TN_MAP,
+                        () -> tnMapService.getDirections(request),
+                        configProviders.getTnMaps(),
+                        result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty()),
+                ServiceCallWithInfo.of(ServiceCallType.GOOGLE_MAP,
+                        () -> googleMapService.getDirections(request),
+                        configProviders.getGoogleMaps(),
+                        result -> result != null && result.getRoutes() != null && !result.getRoutes().isEmpty())
         );
+
+        return resp.getResult();
     }
 
     @Override
@@ -248,8 +257,9 @@ public class MapServiceImpl implements MapService {
         return 100 * (int) Math.pow(2, attempt - 1);
     }
 
+    @SafeVarargs
     private <T> ResultWrapper<T> executeWithFallbacks(String operationName,
-                                       ServiceCallWithInfo<T>... serviceCalls) {
+                                                      ServiceCallWithInfo<T>... serviceCalls) {
         if (serviceCalls.length == 0) {
             throw new ServiceException("No service calls is configured for " + operationName);
         }
@@ -272,7 +282,7 @@ public class MapServiceImpl implements MapService {
 
                         if (result != null) {
                             log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
-                            return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                            return ResultWrapper.of(result, serviceCallType);
                         }
                     } else {
                         log.info("{}: {} is disabled, skipping!!", operationName, serviceCallType.getServiceName());
@@ -281,7 +291,7 @@ public class MapServiceImpl implements MapService {
                     T result = serviceCall.getServiceCallSupplier().get().get(5,  TimeUnit.SECONDS);
                     if (result != null && serviceCall.resultValidator.apply(result)) {
                         log.debug("Data found with {} for {}", serviceCallType.getServiceName(), operationName);
-                        return ResultWrapper.of(result, serviceCallType != ServiceCallType.LOCAL_CACHE);
+                        return ResultWrapper.of(result, serviceCallType);
                     }
                 }
             } catch (Exception e) {
@@ -320,6 +330,6 @@ public class MapServiceImpl implements MapService {
     @AllArgsConstructor(staticName = "of")
     private static class ResultWrapper<T> {
         private T result;
-        private boolean saveInLocal;
+        private ServiceCallType source;
     }
 }
