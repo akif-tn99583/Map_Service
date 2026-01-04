@@ -116,7 +116,7 @@ public class PlaceServiceImpl implements PlaceService {
                         .map(PlaceData::getPlaceId)
                         .collect(Collectors.toSet()))
                 .stream()
-                .collect(Collectors.toMap(Place::getPlaceId, Function.identity()));
+                .collect(Collectors.toMap(Place::getPlaceId, Function.identity(), (a, b) -> b));
 
         List<Place> placesToSave = new ArrayList<>();
         Instant now = Instant.now();
