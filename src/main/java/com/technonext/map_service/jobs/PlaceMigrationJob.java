@@ -1,6 +1,8 @@
 package com.technonext.map_service.jobs;
 
 
+import com.technonext.map_service.model.enums.TaskStatus;
+import com.technonext.map_service.repository.MigrationTaskRepository;
 import com.technonext.map_service.service.DataManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,9 +17,17 @@ import org.springframework.stereotype.Component;
 public class PlaceMigrationJob {
 
     private final DataManagementService dataManagementService;
+    private final MigrationTaskRepository migrationTaskRepository;
 
     @Scheduled(cron = "${jobs.place-migration.cron}")
     public void run() {
+        boolean hasRunningTask = migrationTaskRepository.existsByStatus(TaskStatus.RUNNING);
+
+        if (hasRunningTask) {
+            log.info("Migration already running, skipping");
+            return;
+        }
+
         log.info("Running Place Migration");
         dataManagementService.migrateMapLocationsToElastic();
     }
