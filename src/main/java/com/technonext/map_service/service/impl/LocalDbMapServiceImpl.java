@@ -52,13 +52,13 @@ public class LocalDbMapServiceImpl implements LocalMapService {
     private MapLocation convertToMapLocation(LocationMarker marker) {
 
         Instant creationTime = Instant.now();
-
+        var placeId = StringUtils.defaultIfBlank(marker.getPlaceId(), StringUtils.EMPTY);
         return MapLocation.builder()
                 .longitude(GeoUtils.convertToSixDecimalPlaces(marker.getLng()))
                 .latitude(GeoUtils.convertToSixDecimalPlaces(marker.getLat()))
                 .address(marker.getAddress())
 //                .placeId(StringUtil.EMPTY_STRING)
-                .givenPlaceId(StringUtils.defaultIfBlank(marker.getPlaceId(), StringUtils.EMPTY))
+                .givenPlaceId(placeId)
                 .source(marker.getSource().toString())
                 .categories(convertCategories(marker))
                 .normalizedLatLong(GeoUtils.generateNormalizedLatLong(marker))
@@ -66,7 +66,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .updatedAt(creationTime)
                 .h3CellIndex(h3Service.getCellIndexFromLatLon(marker.getLat(), marker.getLng()))
                 .weekOfYear(DateTimeUtils.getWeekOfYearPartitionValue(creationTime))
-                .shard(marker.getPlaceId().hashCode() % ApplicationConstants.CASSANDRA_SHARD_COUNT)
+                .shard(placeId.hashCode() % ApplicationConstants.CASSANDRA_SHARD_COUNT)
                 .name(marker.getName())
                 .build();
     }

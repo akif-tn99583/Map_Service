@@ -3,10 +3,7 @@ package com.technonext.map_service.model.entity;
 import com.technonext.map_service.common.constant.GoogleConstants;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.*;
@@ -47,6 +44,7 @@ public class Place {
     /**
      * this field will be removed after language localization is implemented
      */
+    @Builder.Default
     @Field(type = FieldType.Keyword)
     private String language = "en";
 

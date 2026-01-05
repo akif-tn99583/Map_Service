@@ -112,6 +112,7 @@ public class GoogleMapConverter {
                     .address(processedAddress != null ? processedAddress : GoogleConstants.UNKNOWN_LOCATION)
                     .category(mapTypesToCategories(allTypes))
                     .source(PlaceSource.GEOCODING)
+                    .placeId(primaryResult.place_id)
                     .build();
 
         } catch (Exception e) {

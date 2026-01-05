@@ -115,6 +115,8 @@ public class TNMapConverter {
 
             if (items.isArray() && !items.isEmpty()) {
                 firstItem = items.get(0);
+            } else {
+                return null;
             }
 
             log.info("Reverse geocode response: {}", items);
