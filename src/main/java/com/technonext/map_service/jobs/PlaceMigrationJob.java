@@ -19,6 +19,6 @@ public class PlaceMigrationJob {
     @Scheduled(cron = "${jobs.place-migration.cron}")
     public void run() {
         log.info("Running Place Migration");
-//        dataManagementService.migrateMapLocationsToElastic();
+        dataManagementService.migrateMapLocationsToElastic();
     }
 }
