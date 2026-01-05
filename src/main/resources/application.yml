@@ -1,6 +1,13 @@
 spring:
   application:
     name: Map_Service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:scheduler}
+    group:
+      api:
+        - dev
+      scheduler:
+        - dev
 
 management:
   endpoints:

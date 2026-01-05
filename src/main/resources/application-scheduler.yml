@@ -1,6 +1,6 @@
-spring:
-  profiles:
-    include: dev
+jobs:
+  place-migration:
+    cron: ${PLACE_MIGRATION_CRON:0 0 * * * *}
 
 springdoc:
   api-docs:
