@@ -3,6 +3,9 @@ spring:
     name: Map_Service
   profiles:
     active: dev
+  threads:
+    virtual:
+      enabled: true
 server:
   port: 8086
 management:

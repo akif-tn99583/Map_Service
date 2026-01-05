@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
-@Component
+//@Component
 public class ApiRateLimiter {
 
     private final Map<String, Semaphore> limiters = new ConcurrentHashMap<>();
