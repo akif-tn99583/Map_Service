@@ -10,13 +10,7 @@ import java.util.Arrays;
 public class MapServiceApplication {
 
     public static void main(String[] args) {
-        SpringApplication app  = new SpringApplication(MapServiceApplication.class);
-
-        if (Arrays.asList(args).contains("-s")) {
-            app.setAdditionalProfiles("scheduler");
-        }
-
-        app.run(args);
+        SpringApplication.run(MapServiceApplication.class, args);
     }
 
 }
