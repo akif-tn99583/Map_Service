@@ -1,10 +1,7 @@
 spring:
   application:
     name: Map_Service
-  profiles:
-    active: dev
-server:
-  port: 8086
+
 management:
   endpoints:
     web:
@@ -24,11 +21,5 @@ management:
       export:
         enabled: true
 
-springdoc:
-  api-docs:
-    enabled: true
-    path: /v3/api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-    enabled: true
+
 
