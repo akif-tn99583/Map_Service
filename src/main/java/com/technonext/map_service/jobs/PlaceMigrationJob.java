@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@Profile("scheduler")
+@Profile("job")
 @RequiredArgsConstructor
 public class PlaceMigrationJob {
 

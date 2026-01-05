@@ -6,7 +6,7 @@ spring:
     group:
       api:
         - dev
-      scheduler:
+      job:
         - dev
 
 management:
