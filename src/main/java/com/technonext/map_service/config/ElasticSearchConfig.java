@@ -1,6 +1,10 @@
 package com.technonext.map_service.config;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
+import co.elastic.clients.transport.ElasticsearchTransport;
+import co.elastic.clients.transport.rest_client.RestClientTransport;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.technonext.map_service.exception.ElasticsearchOperationException;
 import com.technonext.map_service.props.ElasticsearchProperties;
 import lombok.RequiredArgsConstructor;
@@ -88,8 +92,10 @@ public class ElasticSearchConfig {
     }
 
     @Bean
-    public ElasticsearchClient elasticsearchClient(RestClient restClient) {
-        return ElasticsearchClients.createImperative(restClient);
+    public ElasticsearchClient elasticsearchClient(RestClient restClient, ObjectMapper objectMapper) {
+        JacksonJsonpMapper jsonpMapper = new JacksonJsonpMapper(objectMapper);
+        ElasticsearchTransport transport = new RestClientTransport(restClient, jsonpMapper);
+        return new ElasticsearchClient(transport);
     }
 
     @Bean
