@@ -1,5 +1,6 @@
 package com.technonext.map_service.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.technonext.map_service.common.constant.GoogleConstants;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
@@ -18,6 +19,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(indexName = "places", createIndex = false)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Place {
 
     @Id
