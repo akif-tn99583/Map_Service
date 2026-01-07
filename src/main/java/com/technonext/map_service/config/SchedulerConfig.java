@@ -9,7 +9,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 
-@Profile("job")
+@Profile("scheduler")
 @Configuration
 @EnableScheduling
 public class SchedulerConfig  {

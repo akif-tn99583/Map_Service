@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@Profile("job")
+@Profile("scheduler")
 @RequiredArgsConstructor
 public class PlaceMigrationJob {
 
@@ -28,7 +28,12 @@ public class PlaceMigrationJob {
             return;
         }
 
-        log.info("Running Place Migration");
-        dataManagementService.migrateMapLocationsToElasticAsync();
+        try {
+            log.info("Running Place Migration");
+            dataManagementService.migrateMapLocationsToElastic();
+            log.info("Finished Place Migration");
+        } catch (Exception e) {
+            log.error("Error while running Place Migration", e);
+        }
     }
 }
