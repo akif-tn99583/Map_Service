@@ -1,6 +1,6 @@
 package com.technonext.map_service.model.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record PlaceResponse(
         String placeId,
@@ -8,10 +8,10 @@ public record PlaceResponse(
         Double latitude,
         Double longitude,
         Integer popularity,
-        LocalDateTime popularityUpdatedAt,
-        LocalDateTime popularitySyncedAt,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
+        Instant popularityUpdatedAt,
+        Instant popularitySyncedAt,
+        Instant createdAt,
+        Instant updatedAt,
         String createdBy,
         String updatedBy
 ) {}

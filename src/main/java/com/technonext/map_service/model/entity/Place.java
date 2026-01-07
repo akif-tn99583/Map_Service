@@ -1,19 +1,16 @@
 package com.technonext.map_service.model.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.technonext.map_service.common.constant.GoogleConstants;
 import com.technonext.map_service.model.enums.PlaceCategory;
 import com.technonext.map_service.model.enums.PlaceSource;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.*;
 import org.springframework.data.elasticsearch.core.geo.GeoPoint;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @SuperBuilder
@@ -22,6 +19,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(indexName = "places", createIndex = false)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Place {
 
     @Id
@@ -48,6 +46,7 @@ public class Place {
     /**
      * this field will be removed after language localization is implemented
      */
+    @Builder.Default
     @Field(type = FieldType.Keyword)
     private String language = "en";
 

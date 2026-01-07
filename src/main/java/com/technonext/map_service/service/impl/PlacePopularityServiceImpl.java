@@ -17,7 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+
 
 @Service
 @RequiredArgsConstructor
@@ -45,7 +46,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
                 .latitude(request.latitude())
                 .longitude(request.longitude())
                 .popularity(request.popularity())
-                .popularityUpdatedAt(LocalDateTime.now())
+                .popularityUpdatedAt(Instant.now())
                 .build();
 
         PlacePopularity saved = placeRepository.save(entity);
@@ -74,7 +75,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
         entity.setLatitude(request.latitude());
         entity.setLongitude(request.longitude());
         entity.setPopularity(request.popularity());
-        entity.setPopularityUpdatedAt(LocalDateTime.now());
+        entity.setPopularityUpdatedAt(Instant.now());
 
         PlacePopularity saved = placeRepository.save(entity);
 

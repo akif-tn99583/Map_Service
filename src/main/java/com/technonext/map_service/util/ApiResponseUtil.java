@@ -18,6 +18,10 @@ public class ApiResponseUtil {
                 .build();
     }
 
+    public static ApiResponse<Void> success(String message) {
+        return success(message, null);
+    }
+
     public static <T> ApiResponse<T> failure(String message, T data) {
         return ApiResponse.<T>builder()
                 .status(InternalResponseStatus.FAILED.name())

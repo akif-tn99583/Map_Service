@@ -48,7 +48,7 @@ public class PlacePopularityController {
     @Operation(summary = "Update Place")
     @PutMapping(AppRoutes.PlaceManagementController.UPDATE)
     public ResponseEntity<ApiResponse<PlaceResponse>> update(
-            @RequestParam String placeId,
+            @PathVariable String placeId,
             @Valid @RequestBody PlaceUpdateRequest request) {
 
         return ResponseEntity.ok(
@@ -62,7 +62,7 @@ public class PlacePopularityController {
     @Operation(summary = "Get Place By PlaceId")
     @GetMapping(AppRoutes.PlaceManagementController.GET_BY_PLACE_ID)
     public ResponseEntity<ApiResponse<PlaceResponse>> getByPlaceId(
-            @RequestParam String placeId) {
+            @PathVariable String placeId) {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
@@ -89,7 +89,7 @@ public class PlacePopularityController {
     @Operation(summary = "Delete Place By PlaceId")
     @DeleteMapping(AppRoutes.PlaceManagementController.DELETE_BY_PLACE_ID)
     public ResponseEntity<ApiResponse<Void>> deleteByPlaceId(
-            @RequestParam String placeId) {
+            @PathVariable String placeId) {
 
         placeManagementService.deleteByPlaceId(placeId);
 

@@ -1,4 +1,4 @@
-package com.technonext.map_service.repository.elastic;
+package com.technonext.map_service.repository.params;
 
 public record PopularityUpdate(
         String placeEsId,

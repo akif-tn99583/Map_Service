@@ -28,22 +28,34 @@ public class PlacePopularitySyncController {
     @PostMapping(AppRoutes.PlacePopularitySyncController.SYNC_PENDING)
     public ResponseEntity<ApiResponse<Void>> syncPending() {
         syncService.syncPending();
-        return ResponseEntity.ok(ApiResponseUtil.success(MessageConstants.PlacePopularitySync.POPULARITY_SYNCED, null));
+        return ResponseEntity.ok(
+                ApiResponseUtil.success(
+                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED
+                )
+        );
     }
 
     @Operation(summary = "Sync popularity for a single place")
     @PostMapping(AppRoutes.PlacePopularitySyncController.SYNC_BY_PLACE_ID)
     public ResponseEntity<ApiResponse<Void>> syncByPlaceId(
-            @RequestParam String placeId) {
-
+            @PathVariable String placeId) {
         syncService.syncByPlaceId(placeId);
-        return ResponseEntity.ok(ApiResponseUtil.success(MessageConstants.PlacePopularitySync.POPULARITY_SYNCED, null));
+        return ResponseEntity.ok(
+                ApiResponseUtil.success(
+                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED
+                )
+        );
     }
 
     @Operation(summary = "Force sync popularity for all places")
     @PostMapping(AppRoutes.PlacePopularitySyncController.SYNC_ALL)
     public ResponseEntity<ApiResponse<Void>> syncAll() {
+
         syncService.syncAll();
-        return ResponseEntity.ok(ApiResponseUtil.success(MessageConstants.PlacePopularitySync.POPULARITY_SYNCED_FOR_ALL, null));
+        return ResponseEntity.ok(
+                ApiResponseUtil.success(
+                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED_FOR_ALL
+                )
+        );
     }
 }
