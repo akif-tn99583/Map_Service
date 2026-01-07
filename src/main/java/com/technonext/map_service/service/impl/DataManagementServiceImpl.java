@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Range;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +26,6 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 @Slf4j
 @Service
@@ -38,7 +36,7 @@ public class DataManagementServiceImpl implements DataManagementService {
     private final PlacesKafkaProduceHelper placesKafkaProduceHelper;
 
     @Override
-    public void migrateMapLocationsToElastic() {
+    public void migrateMapLocationsToElasticAsync() {
         var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
         var task = createMigrationTask(MigrationType.PLACES);
         CompletableFuture.runAsync(() -> {
@@ -51,6 +49,18 @@ public class DataManagementServiceImpl implements DataManagementService {
                 completeMigrationTask(task);
             }
         });
+    }
+
+    @Override
+    public void migrateMapLocationsToElastic() {
+        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
+        var task = createMigrationTask(MigrationType.PLACES);
+        try {
+            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getCompletedAt).orElse(null), Instant.now());
+            completeMigrationTask(task);
+        } catch (Exception e) {
+            failMigrationTask(task, e.getMessage());
+        }
     }
 
     @Override

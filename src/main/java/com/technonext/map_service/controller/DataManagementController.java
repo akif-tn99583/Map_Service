@@ -24,7 +24,7 @@ public class DataManagementController {
         if (Boolean.TRUE.equals(whole)) {
             dataManagementService.migrateWholeMapLocationsToElastic();
         } else {
-            dataManagementService.migrateMapLocationsToElastic();
+            dataManagementService.migrateMapLocationsToElasticAsync();
         }
 
         return ResponseEntity.ok("Places Migration started");

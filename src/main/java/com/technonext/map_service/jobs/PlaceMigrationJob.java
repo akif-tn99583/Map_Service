@@ -29,6 +29,6 @@ public class PlaceMigrationJob {
         }
 
         log.info("Running Place Migration");
-        dataManagementService.migrateMapLocationsToElastic();
+        dataManagementService.migrateMapLocationsToElasticAsync();
     }
 }

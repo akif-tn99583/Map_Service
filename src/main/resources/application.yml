@@ -3,11 +3,6 @@ spring:
     name: Map_Service
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:api}
-    group:
-      api:
-        - dev
-      job:
-        - dev
 
 management:
   endpoints:

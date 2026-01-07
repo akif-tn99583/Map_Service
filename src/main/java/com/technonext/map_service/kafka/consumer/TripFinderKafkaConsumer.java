@@ -10,6 +10,7 @@ import com.technonext.map_service.model.tripFinderDtos.TripSearchRequestDTO;
 import com.technonext.map_service.service.LocalMapService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 @Slf4j
+@Profile("api")
 public class TripFinderKafkaConsumer {
 
     private final ObjectMapper objectMapper;
