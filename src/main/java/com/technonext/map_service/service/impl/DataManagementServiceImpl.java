@@ -61,7 +61,7 @@ public class DataManagementServiceImpl implements DataManagementService {
         var task = createMigrationTask(MigrationType.PLACES);
         try {
             Instant lastProcessTime = Instant.now();
-            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getCompletedAt).orElse(null),
+            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getLastProcessedAt).orElse(null),
                     lastProcessTime);
             completeMigrationTask(task, lastProcessTime);
         } catch (Exception e) {
