@@ -1,0 +1,1 @@
+ALTER table migration_task add column last_processed_at timestamp;
