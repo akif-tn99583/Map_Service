@@ -9,6 +9,7 @@ import com.technonext.map_service.util.ApiResponseUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping(AppRoutes.AnalyticsController.ROOT_URL)
 @RequiredArgsConstructor
+@Profile("api")
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;

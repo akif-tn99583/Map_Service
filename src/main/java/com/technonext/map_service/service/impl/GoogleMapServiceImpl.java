@@ -112,7 +112,9 @@ public class GoogleMapServiceImpl implements GoogleMapService {
 
     private RouteResponseDto processDirectionsResponse(String response, TravelMode travelMode) {
         RouteResponseV2 routeData = googleMapConverter.parseRoutesApiToRouteResponseDtoV2(response, travelMode);
-        CompletableFuture.runAsync(() -> routeDataService.saveRouteData(routeData));
+        if (config.getGoogleMaps().isRouteSave()) {
+            CompletableFuture.runAsync(() -> routeDataService.saveRouteData(routeData));
+        }
         return routeData.toRouteResponseDto("Google");
     }
 
