@@ -60,6 +60,7 @@ public class DataManagementServiceImpl implements DataManagementService {
             completeMigrationTask(task);
         } catch (Exception e) {
             failMigrationTask(task, e.getMessage());
+            throw e;
         }
     }
 
