@@ -33,6 +33,9 @@ public class MigrationTask {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "last_processed_at")
+    private Instant lastProcessedAt;
+
     @Column(name = "fail_reason", columnDefinition = "text")
     private String failReason;
 }

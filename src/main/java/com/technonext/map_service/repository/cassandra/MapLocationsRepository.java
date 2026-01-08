@@ -20,6 +20,10 @@ public interface MapLocationsRepository extends CassandraRepository<MapLocation,
 
     Slice<MapLocation> findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(long weekOfYear, int shard, Instant startTime, Pageable pageable);
 
+    Slice<MapLocation> findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqualAndCreatedAtLessThanEqual(
+            long weekOfYear, int shard, Instant startTime, Instant endTime, Pageable pageable
+    );
+
     @Query("SELECT DISTINCT week_of_year, shard FROM map_locations")
     List<MapLocationPartitionProjection> findAllDistinctWeekOfYear();
 }

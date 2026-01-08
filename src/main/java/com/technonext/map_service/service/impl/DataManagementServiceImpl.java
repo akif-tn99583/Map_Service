@@ -37,27 +37,33 @@ public class DataManagementServiceImpl implements DataManagementService {
 
     @Override
     public void migrateMapLocationsToElasticAsync() {
-        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
-        var task = createMigrationTask(MigrationType.PLACES);
+        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES,
+                TaskStatus.COMPLETED);
+        MigrationTask task = createMigrationTask(MigrationType.PLACES);
+        Instant lastProcessTime = Instant.now();
         CompletableFuture.runAsync(() -> {
-            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getCompletedAt).orElse(null), Instant.now());
+            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getLastProcessedAt).orElse(null),
+                    lastProcessTime);
         }).whenComplete((result, error) -> {
             if (Objects.nonNull(error)) {
                 log.error("Error while migrating Whole Map Locations to Elastic", error);
                 failMigrationTask(task, error.getMessage());
             } else {
-                completeMigrationTask(task);
+                completeMigrationTask(task, lastProcessTime);
             }
         });
     }
 
     @Override
     public void migrateMapLocationsToElastic() {
-        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES, TaskStatus.COMPLETED);
+        var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES,
+                TaskStatus.COMPLETED);
         var task = createMigrationTask(MigrationType.PLACES);
         try {
-            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getCompletedAt).orElse(null), Instant.now());
-            completeMigrationTask(task);
+            Instant lastProcessTime = Instant.now();
+            doMigrateMapLocationsToElastic(lastCompletedTask.map(MigrationTask::getLastProcessedAt).orElse(null),
+                    lastProcessTime);
+            completeMigrationTask(task, lastProcessTime);
         } catch (Exception e) {
             failMigrationTask(task, e.getMessage());
             throw e;
@@ -67,18 +73,20 @@ public class DataManagementServiceImpl implements DataManagementService {
     @Override
     public void migrateWholeMapLocationsToElastic() {
         var task = createMigrationTask(MigrationType.PLACES);
-        CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(null, Instant.now()))
+        Instant lastProcessTime = Instant.now();
+        CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(null, lastProcessTime))
                 .whenComplete((result, error) -> {
                     if (Objects.nonNull(error)) {
                         log.error("Error while migrating Whole Map Locations to Elastic", error);
                         failMigrationTask(task, error.getMessage());
                     } else {
-                        completeMigrationTask(task);
+                        completeMigrationTask(task, lastProcessTime);
                     }
                 });
     }
 
     protected void doMigrateMapLocationsToElastic(Instant startTime, Instant endTime) {
+        log.debug("Migrating from {} to {}", startTime, endTime);
         var startWeek = startTime != null ? DateTimeUtils.getWeekOfYearPartitionValue(startTime) : null;
         var endWeek = endTime != null ? DateTimeUtils.getWeekOfYearPartitionValue(endTime) : null;
         var weekOfYearsToProcess = mapLocationsRepository.findAllDistinctWeekOfYear()
@@ -88,29 +96,34 @@ public class DataManagementServiceImpl implements DataManagementService {
                 .filter(x -> (startWeek == null || x >= startWeek) && (endWeek == null || x <= endWeek))
                 .collect(Collectors.toList());
         List<CompletableFuture<Void>> tasks = new ArrayList<>();
-        if (startTime != null) {
-            weekOfYearsToProcess.remove(startWeek);
-            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(startWeek, shard, startTime, pageable)
-            )));
-        }
+        if (Objects.equals(startWeek, endWeek)) {
+            if (startWeek != null) {
+                tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                        (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqualAndCreatedAtLessThanEqual(startWeek, shard, startTime, endTime, pageable))));
+            }
+        } else {
+            if (startTime != null) {
+                weekOfYearsToProcess.remove(startWeek);
+                tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                        (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtGreaterThanEqual(startWeek, shard, startTime, pageable)
+                )));
+            }
 
-        weekOfYearsToProcess.remove(endWeek);
-        for (var week : weekOfYearsToProcess) {
-            final Long finalWeek = week;
-            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShard(finalWeek, shard, pageable))));
-        }
+            weekOfYearsToProcess.remove(endWeek);
+            for (var week : weekOfYearsToProcess) {
+                final Long finalWeek = week;
+                tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                        (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShard(finalWeek, shard, pageable))));
+            }
 
-        if (endTime != null) {
-            tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
-                    (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtLessThanEqual(endWeek, shard, endTime, pageable)
-            )));
+            if (endTime != null) {
+                tasks.add(CompletableFuture.runAsync(() -> doMigrateMapLocationsToElastic(
+                        (pageable, shard) -> mapLocationsRepository.findAllByWeekOfYearAndShardAndCreatedAtLessThanEqual(endWeek, shard, endTime, pageable)
+                )));
+            }
         }
 
         CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]))
-                .whenComplete((result, error) -> {
-                })
                 .join();
     }
 
@@ -150,6 +163,14 @@ public class DataManagementServiceImpl implements DataManagementService {
     protected void failMigrationTask(MigrationTask migrationTask, String failReason) {
         migrationTask.setFailReason(failReason);
         migrationTask.setStatus(TaskStatus.FAILED);
+        migrationTaskRepository.save(migrationTask);
+    }
+
+    @Transactional
+    protected void completeMigrationTask(MigrationTask migrationTask, Instant lastProcessTime) {
+        migrationTask.setCompletedAt(Instant.now());
+        migrationTask.setLastProcessedAt(lastProcessTime);
+        migrationTask.setStatus(TaskStatus.COMPLETED);
         migrationTaskRepository.save(migrationTask);
     }
 }
