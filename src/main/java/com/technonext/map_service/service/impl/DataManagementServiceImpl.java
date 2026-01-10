@@ -36,6 +36,9 @@ public class DataManagementServiceImpl implements DataManagementService {
     private final MigrationTaskRepository migrationTaskRepository;
     private final PlacesKafkaProduceHelper placesKafkaProduceHelper;
 
+    @Value("${jobs.place-migration.data-size:#{100}}")
+    private int chunkSize;
+
     @Override
     public void migrateMapLocationsToElasticAsync() {
         var lastCompletedTask = migrationTaskRepository.findTopByTypeAndStatusOrderByIdDesc(MigrationType.PLACES,
@@ -131,7 +134,7 @@ public class DataManagementServiceImpl implements DataManagementService {
     protected void doMigrateMapLocationsToElastic(BiFunction<Pageable, Integer, Slice<MapLocation>> mapLocationsProvider) {
         Slice<MapLocation> page;
         for (int i = 0; i < ApplicationConstants.CASSANDRA_SHARD_COUNT; i++) {
-            Pageable pageable = PageRequest.of(0, 10);
+            Pageable pageable = PageRequest.of(0, chunkSize);
             do {
                 page = mapLocationsProvider.apply(pageable, i);
                 if (!page.isEmpty()) {

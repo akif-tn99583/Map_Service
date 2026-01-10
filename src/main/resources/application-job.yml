@@ -3,3 +3,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+jobs:
+  place-migration:
+    data-size: ${PLACE_CHUCK_SIZE:1000}

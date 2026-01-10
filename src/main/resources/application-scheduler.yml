@@ -1,6 +1,7 @@
 jobs:
   place-migration:
     cron: ${PLACE_MIGRATION_CRON:0 0 * * * *}
+    data-size: ${PLACE_CHUCK_SIZE:1000}
   scheduler:
     await-termination: ${SCHEDULER_AWAIT_TERMINATION_SECONDS:60}
     pool-size: ${SCHEDULER_POOL_SIZE:3}
