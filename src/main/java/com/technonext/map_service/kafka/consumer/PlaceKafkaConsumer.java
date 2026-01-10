@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.errors.RetriableException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.retry.annotation.Retryable;
@@ -22,6 +23,7 @@ import java.util.List;
 @Component
 @Slf4j
 @RequiredArgsConstructor
+@Profile("api")
 public class PlaceKafkaConsumer {
     @Qualifier("camelCaseObjectMapper")
     private final ObjectMapper objectMapper;

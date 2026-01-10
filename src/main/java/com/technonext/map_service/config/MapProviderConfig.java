@@ -25,6 +25,7 @@ public class MapProviderConfig {
         private boolean reverseGeocode = true;
         private boolean geocode = true;
         private boolean directions = true;
+        private boolean routeSave = false;
     }
 
     @Data

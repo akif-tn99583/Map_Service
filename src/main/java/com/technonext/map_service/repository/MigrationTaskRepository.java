@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface MigrationTaskRepository extends JpaRepository<MigrationTask, Long> {
 
     Optional<MigrationTask> findTopByTypeAndStatusOrderByIdDesc(MigrationType type, TaskStatus status);
+    boolean existsByStatus(TaskStatus status);
 }

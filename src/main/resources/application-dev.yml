@@ -28,6 +28,7 @@ map:
     reverse-geocode: ${MAP_GOOGLE_REVERSE_GEOCODE:true}
     geocode: ${MAP_GOOGLE_GEOCODE:true}
     directions: ${MAP_GOOGLE_DIRECTIONS:true}
+    route-save: ${MAP_GOOGLE_DIRECTIONS_SAVE:true}
   local-db:
     reverse-geocode: ${MAP_LOCAL_REVERSE_GEOCODE:true}
     geocode: ${MAP_LOCAL_GEOCODE:true}
@@ -87,10 +88,10 @@ spring:
 
 
   cassandra:
-    contact-points: ${SPRING_CASSANDRA_HOST:192.168.169.104}
+    contact-points: ${SPRING_CASSANDRA_HOST:localhost}
     port: ${SPRING_CASSANDRA_PORT:9042}
-    username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
-    password: ${SPRING_CASSANDRA_PASSWORD:#CasndraDb@dm!nL0v3#}
+#    username: ${SPRING_CASSANDRA_USERNAME:dbadmin}
+#    password: ${SPRING_CASSANDRA_PASSWORD:#CasndraDb@dm!nL0v3#}
     keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
     local-datacenter: datacenter1
     schema-action: CREATE_IF_NOT_EXISTS
