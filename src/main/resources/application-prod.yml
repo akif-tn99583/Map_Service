@@ -68,11 +68,11 @@ spring:
         linger.ms: 10
     topics:
       places:
-        name: places-update-topic
+        name: map.places.modification
       trip-finder-user:
         name: trip-finder-user-topic
       dlq:
-        name: map-dlq-topic
+        name: map.dlq
     consumer:
       group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:trip-finder-user-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer

@@ -13,6 +13,7 @@ import com.technonext.map_service.service.DataManagementService;
 import com.technonext.map_service.util.DateTimeUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -34,6 +35,9 @@ public class DataManagementServiceImpl implements DataManagementService {
     private final MapLocationsRepository mapLocationsRepository;
     private final MigrationTaskRepository migrationTaskRepository;
     private final PlacesKafkaProduceHelper placesKafkaProduceHelper;
+
+    @Value("${jobs.place-migration.data-size:#{100}}")
+    private int chunkSize;
 
     @Override
     public void migrateMapLocationsToElasticAsync() {
@@ -130,7 +134,7 @@ public class DataManagementServiceImpl implements DataManagementService {
     protected void doMigrateMapLocationsToElastic(BiFunction<Pageable, Integer, Slice<MapLocation>> mapLocationsProvider) {
         Slice<MapLocation> page;
         for (int i = 0; i < ApplicationConstants.CASSANDRA_SHARD_COUNT; i++) {
-            Pageable pageable = PageRequest.of(0, 10);
+            Pageable pageable = PageRequest.of(0, chunkSize);
             do {
                 page = mapLocationsProvider.apply(pageable, i);
                 if (!page.isEmpty()) {
