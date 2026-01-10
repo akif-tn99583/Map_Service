@@ -4,6 +4,7 @@ package com.technonext.map_service.kafka.consumer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.technonext.map_service.kafka.data.KafkaPlacesData;
 import com.technonext.map_service.kafka.data.PlaceData;
 import com.technonext.map_service.kafka.utils.KafkaConsumerHelper;
 import com.technonext.map_service.service.PlaceService;
@@ -36,8 +37,8 @@ public class PlaceKafkaConsumer {
         log.info("Received place info: key={} value={}", message.key(), message.value());
 
         try {
-            List<PlaceData> places = objectMapper.readValue(message.value(), new TypeReference<>() {});
-            placeService.savePlaces(places);
+            KafkaPlacesData payload = objectMapper.readValue(message.value(), new TypeReference<>() {});
+            placeService.savePlaces(payload.getPlaces());
             ack.acknowledge();
         } catch (JsonProcessingException e) {
             log.error(e.getMessage());

@@ -77,7 +77,7 @@ spring:
         linger.ms: 10
     topics:
       places:
-        name: places-update-topic
+        name: places-modification-topic
       trip-finder-user:
         name: trip-finder-user-topic
       dlq:

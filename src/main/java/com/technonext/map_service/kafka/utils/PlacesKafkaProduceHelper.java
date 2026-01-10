@@ -1,5 +1,6 @@
 package com.technonext.map_service.kafka.utils;
 
+import com.technonext.map_service.kafka.data.KafkaPlacesData;
 import com.technonext.map_service.kafka.data.PlaceData;
 import com.technonext.map_service.kafka.producer.KafkaProducer;
 import com.technonext.map_service.model.entity.MapLocation;
@@ -25,7 +26,7 @@ public class PlacesKafkaProduceHelper {
             return;
         }
 
-        kafkaProducer.send(placesTopic, mapLocationList.stream()
+        kafkaProducer.send(placesTopic, new KafkaPlacesData(mapLocationList.stream()
                 .map(mapLocation -> PlaceData.builder()
                         .name(mapLocation.getName())
                         .address(mapLocation.getAddress())
@@ -37,6 +38,6 @@ public class PlacesKafkaProduceHelper {
                         .h3CellIndexRes13(mapLocation.getH3CellIndex())
                         .language(mapLocation.getLanguage())
                         .build()
-                ).toList());
+                ).toList()));
     }
 }
