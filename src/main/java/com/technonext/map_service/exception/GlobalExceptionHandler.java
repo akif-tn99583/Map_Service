@@ -41,9 +41,16 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_SERVER_ERROR.getMessage(), INTERNAL_SERVER_ERROR.getStatusCode(), request.getRequestURI(), null);
     }
 
+    @ExceptionHandler(NoResultFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleServiceException(NoResultFoundException ex, HttpServletRequest request) {
+        log.error("No Result error: {}", ex.getMessage(), ex);
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), ex.getStatusCode(), request.getRequestURI(), null);
+    }
+
+
     @ExceptionHandler(ServiceException.class)
     public ResponseEntity<ApiResponse<Void>> handleServiceException(ServiceException ex, HttpServletRequest request) {
-        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        log.error("Service error: {}", ex.getMessage(), ex);
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), ex.getStatusCode(), request.getRequestURI(), null);
     }
 

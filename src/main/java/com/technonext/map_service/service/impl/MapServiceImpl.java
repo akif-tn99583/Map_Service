@@ -2,6 +2,7 @@ package com.technonext.map_service.service.impl;
 
 import com.technonext.map_service.common.enums.statusdict.MapStatusDictionary;
 import com.technonext.map_service.config.MapServiceProperties;
+import com.technonext.map_service.exception.NoResultFoundException;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -301,7 +302,8 @@ public class MapServiceImpl implements MapService {
             }
         }
 
-        throw new ServiceException(operationName + " failed: All providers exhausted", MapStatusDictionary.OPERATION_FAILED.getStatusCode());
+//        throw new ServiceException(operationName + " failed: All providers exhausted", MapStatusDictionary.OPERATION_FAILED.getStatusCode());
+        throw new NoResultFoundException(MapStatusDictionary.NO_SEARCH_RESULT);
     }
 
     @Getter
