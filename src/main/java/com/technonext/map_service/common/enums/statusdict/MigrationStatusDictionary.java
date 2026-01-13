@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum MigrationStatusDictionary implements MessageCodeProvider {
 
-    PLACE_MIGRATION_COMPLETED_SUCCESS("106-002-0001-0", "Map Data fetched successfully");
+    PLACE_MIGRATION_COMPLETED_SUCCESS("106-002-0001-0", "Place migration completed successfully");
 
     private final String statusCode;
     private final String message;
