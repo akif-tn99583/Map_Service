@@ -1,8 +1,7 @@
 package com.technonext.map_service.exception;
 
+import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.common.ErrorResponse;
-import com.technonext.map_service.model.common.MetaData;
-import com.technonext.map_service.util.DateTimeUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -15,44 +14,53 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.technonext.map_service.common.enums.statusdict.GlobalErrorStatusDictionary.INTERNAL_SERVER_ERROR;
+import static com.technonext.map_service.common.enums.statusdict.GlobalErrorStatusDictionary.VALIDATION_ERROR;
+
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException ex, HttpServletRequest request) {
         Map<String, String> validationErrors = ex.getBindingResult().getFieldErrors().stream()
                 .collect(Collectors.toMap(FieldError::getField, FieldError::getDefaultMessage));
 
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation error", "VALIDATION_ERROR", request.getRequestURI(), validationErrors);
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, VALIDATION_ERROR.getMessage(), VALIDATION_ERROR.getStatusCode(), request.getRequestURI(), validationErrors);
     }
 
     @ExceptionHandler(BadRequestAlertException.class)
-    public ResponseEntity<ErrorResponse> handleBadRequestAlertException(BadRequestAlertException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleBadRequestAlertException(BadRequestAlertException ex, HttpServletRequest request) {
         log.warn("Bad request: {} | Entity: {} | Key: {}", ex.getMessage(), ex.getEntityName(), ex.getErrorKey());
         return buildErrorResponse(ex.getStatus(), ex.getMessage(), ex.getErrorKey(), request.getRequestURI(), null, ex.getEntityName());
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex, HttpServletRequest request) {
         log.error("Unexpected error: {}", ex.getMessage(), ex);
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", "INTERNAL_SERVER_ERROR", request.getRequestURI(), null);
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_SERVER_ERROR.getMessage(), INTERNAL_SERVER_ERROR.getStatusCode(), request.getRequestURI(), null);
     }
 
-    private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String errorKey, String path, Map<String, String> errors) {
-        return buildErrorResponse(status, message, errorKey, path, errors, null);
+    @ExceptionHandler(ServiceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleServiceException(ServiceException ex, HttpServletRequest request) {
+        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), ex.getStatusCode(), request.getRequestURI(), null);
     }
 
-    private ResponseEntity<ErrorResponse> buildErrorResponse(HttpStatus status, String message, String errorKey, String path, Map<String, String> errors, String entityName) {
+    private ResponseEntity<ApiResponse<Void>> buildErrorResponse(HttpStatus status, String message, String statusCode, String path, Map<String, String> errors) {
+        return buildErrorResponse(status, message, statusCode, path, errors, null);
+    }
+
+    private ResponseEntity<ApiResponse<Void>> buildErrorResponse(HttpStatus status, String message, String statusCode, String path, Map<String, String> errors, String entityName) {
         return ResponseEntity.status(status)
-                .body(ErrorResponse.builder()
-                        .status(status.name())
+                .body(ApiResponse.<Void>builder()
                         .message(message)
-                        .errorKey(errorKey)
-                        .path(path)
-                        .entityName(entityName)
-                        .errors(errors)
-                        .meta(MetaData.builder().timestamp(DateTimeUtils.getIsoTimestamp()).build())
+                        .status(statusCode)
+                        .errors(ErrorResponse.builder()
+                                .path(path)
+                                .fields(errors)
+                                .entityName(entityName)
+                                .build())
                         .build());
     }
 }

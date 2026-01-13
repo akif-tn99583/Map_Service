@@ -1,7 +1,10 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
+import com.technonext.map_service.common.enums.statusdict.MigrationStatusDictionary;
+import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.service.DataManagementService;
+import com.technonext.map_service.util.ApiResponseUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -20,13 +23,13 @@ public class DataManagementController {
     private final DataManagementService dataManagementService;
 
     @PutMapping(AppRoutes.DataManageController.MIGRATE_PLACES)
-    public ResponseEntity<String> migratePlaces(@RequestParam(required = false) Boolean whole) {
+    public ResponseEntity<ApiResponse<Object>> migratePlaces(@RequestParam(required = false) Boolean whole) {
         if (Boolean.TRUE.equals(whole)) {
             dataManagementService.migrateWholeMapLocationsToElastic();
         } else {
             dataManagementService.migrateMapLocationsToElasticAsync();
         }
 
-        return ResponseEntity.ok("Places Migration started");
+        return ResponseEntity.ok(ApiResponseUtil.success(MigrationStatusDictionary.PLACE_MIGRATION_COMPLETED_SUCCESS, null));
     }
 }

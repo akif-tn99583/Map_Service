@@ -1,7 +1,7 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
-import com.technonext.map_service.common.constant.MessageConstants;
+import com.technonext.map_service.common.enums.statusdict.MapStatusDictionary;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
 import com.technonext.map_service.model.dto.request.PlaceSearchRequest;
@@ -39,7 +39,7 @@ public class MapsController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        MapStatusDictionary.MAP_DATA_FETCH_SUCCESS,
                         mapService.getReverseGeocode(request)
                 )
         );
@@ -55,7 +55,7 @@ public class MapsController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        MapStatusDictionary.MAP_DATA_FETCH_SUCCESS,
                         mapService.getGeocode(request)
                 )
         );
@@ -71,7 +71,7 @@ public class MapsController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        MapStatusDictionary.MAP_DATA_FETCH_SUCCESS,
                         mapService.getSuggestedLocations(request)
                 )
         );
@@ -87,7 +87,7 @@ public class MapsController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.MapsController.MAP_DATA_FETCHED,
+                        MapStatusDictionary.MAP_DATA_FETCH_SUCCESS,
                         mapService.getDirections(request)
                 )
         );

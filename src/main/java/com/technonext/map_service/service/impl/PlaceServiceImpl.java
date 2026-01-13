@@ -48,7 +48,7 @@ public class PlaceServiceImpl implements PlaceService {
                     .toList();
 
             if (results.isEmpty()) {
-                throw new ServiceException("No data found in local DB", null);
+                throw new ServiceException("No data found in local DB");
             }
 
             return results;
@@ -78,7 +78,7 @@ public class PlaceServiceImpl implements PlaceService {
         return CompletableFuture.supplyAsync(() -> placeRepository
                 .findPlaceByLocation(new GeoPoint(request.getLat(), request.getLon()), 1)
                 .map(this::getLocationMarker)
-                .orElseThrow(() -> new ServiceException("No Place found", null))
+                .orElseThrow(() -> new ServiceException("No Place found"))
         );
     }
 
