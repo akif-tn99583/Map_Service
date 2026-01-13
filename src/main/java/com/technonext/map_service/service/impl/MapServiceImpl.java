@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.common.enums.statusdict.MapStatusDictionary;
 import com.technonext.map_service.config.MapServiceProperties;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.dto.request.DirectionsRequest;
@@ -174,11 +175,11 @@ public class MapServiceImpl implements MapService {
                 log.error("{}: Google Maps is disabled and TN Maps failed/disabled", operationName);
             }
 
-            throw new ServiceException(operationName + " failed: All providers exhausted");
+            throw new ServiceException(operationName + " failed: All providers exhausted", MapStatusDictionary.OPERATION_FAILED.getStatusCode());
 
         } catch (Exception e) {
             log.error("{} failed: {}", operationName, e.getMessage(), e);
-            throw new ServiceException(operationName + " failed: " + e.getMessage(), e);
+            throw new ServiceException(operationName + " failed: " + e.getMessage(), MapStatusDictionary.OPERATION_FAILED.getStatusCode(), e);
         }
     }
 
@@ -261,7 +262,7 @@ public class MapServiceImpl implements MapService {
     private <T> ResultWrapper<T> executeWithFallbacks(String operationName,
                                                       ServiceCallWithInfo<T>... serviceCalls) {
         if (serviceCalls.length == 0) {
-            throw new ServiceException("No service calls is configured for " + operationName);
+            throw new ServiceException("No service calls is configured for " + operationName, MapStatusDictionary.NO_SERVICE.getStatusCode());
         }
 
         log.debug("Starting operation: {}", operationName);
@@ -300,7 +301,7 @@ public class MapServiceImpl implements MapService {
             }
         }
 
-        throw new ServiceException(operationName + " failed: All providers exhausted");
+        throw new ServiceException(operationName + " failed: All providers exhausted", MapStatusDictionary.OPERATION_FAILED.getStatusCode());
     }
 
     @Getter
