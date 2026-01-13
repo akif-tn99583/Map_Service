@@ -1,5 +1,8 @@
 package com.technonext.map_service.util;
 
+import com.technonext.map_service.common.enums.statusdict.MapStatusDictionary;
+import com.technonext.map_service.common.enums.statusdict.MessageCodeProvider;
+import com.technonext.map_service.common.enums.statusdict.MigrationStatusDictionary;
 import com.technonext.map_service.common.enums.response.InternalResponseStatus;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.common.MetaData;
@@ -13,6 +16,15 @@ public class ApiResponseUtil {
         return ApiResponse.<T>builder()
                 .status(InternalResponseStatus.SUCCESS.name())
                 .message(message)
+                .data(data)
+                .meta(buildMeta())
+                .build();
+    }
+
+    public static <T> ApiResponse<T> success(MessageCodeProvider dictionary, T data) {
+        return ApiResponse.<T>builder()
+                .status(dictionary.getStatusCode())
+                .message(dictionary.getMessage())
                 .data(data)
                 .meta(buildMeta())
                 .build();

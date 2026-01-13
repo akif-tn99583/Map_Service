@@ -79,7 +79,7 @@ spring:
       places:
         name: map.places.modification
       trip-finder-user:
-        name: trip-finder-user-topic
+        name: trip.finder.user.topic
       dlq:
         name: map.dlq
     consumer:
