@@ -69,7 +69,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_SEARCH_RESULT.getStatusCode())
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         entity.setName(request.name());
@@ -97,7 +97,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_SEARCH_RESULT.getStatusCode())
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         return toResponse(entity);
@@ -122,7 +122,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_SEARCH_RESULT.getStatusCode())
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         placeRepository.delete(entity);
