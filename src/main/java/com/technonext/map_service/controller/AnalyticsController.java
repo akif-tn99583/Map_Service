@@ -2,6 +2,7 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
+import com.technonext.map_service.common.enums.statusdict.AnalyticsStatusDictionary;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.dto.request.TripEventRequest;
 import com.technonext.map_service.service.AnalyticsService;
@@ -30,7 +31,7 @@ public class AnalyticsController {
         analyticsService.recordTripEvent(request);
 
         return ResponseEntity.ok(
-                ApiResponseUtil.success("Trip event recorded successfully", null)
+                ApiResponseUtil.success(AnalyticsStatusDictionary.TRIP_EVENT_RECORD_SUCCESS, null)
         );
     }
 }
