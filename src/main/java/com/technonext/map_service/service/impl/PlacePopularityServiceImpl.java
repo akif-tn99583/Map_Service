@@ -1,5 +1,6 @@
 package com.technonext.map_service.service.impl;
 
+import com.technonext.map_service.common.enums.statusdict.PlacePopularityStatusDictionary;
 import com.technonext.map_service.exception.ServiceException;
 import com.technonext.map_service.model.common.PaginatedResponse;
 import com.technonext.map_service.model.dto.request.PlaceCreateRequest;
@@ -36,7 +37,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         if (placeRepository.findByPlaceId(request.placeId()).isPresent()) {
             throw new ServiceException(
-                    "Place already exists with placeId=" + request.placeId()
+                    "Place already exists with placeId=" + request.placeId(), PlacePopularityStatusDictionary.OPERATION_FAILED.getStatusCode()
             );
         }
 
@@ -68,7 +69,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId)
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         entity.setName(request.name());
@@ -96,7 +97,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId)
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         return toResponse(entity);
@@ -121,7 +122,7 @@ public class PlacePopularityServiceImpl implements PlacePopularityService {
 
         PlacePopularity entity = placeRepository.findByPlaceId(placeId)
                 .orElseThrow(() ->
-                        new ServiceException("Place not found with placeId=" + placeId)
+                        new ServiceException("Place not found with placeId=" + placeId, PlacePopularityStatusDictionary.NO_PLACE_POPULARITY_FOUND.getStatusCode())
                 );
 
         placeRepository.delete(entity);

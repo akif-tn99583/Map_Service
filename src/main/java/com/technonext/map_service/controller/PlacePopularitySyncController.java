@@ -2,6 +2,7 @@ package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
 import com.technonext.map_service.common.constant.MessageConstants;
+import com.technonext.map_service.common.enums.statusdict.PlacePopularitySyncStatusDictionary;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.service.PlacePopularitySyncService;
 import com.technonext.map_service.util.ApiResponseUtil;
@@ -30,7 +31,7 @@ public class PlacePopularitySyncController {
         syncService.syncPending();
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED
+                        PlacePopularitySyncStatusDictionary.PLACE_POPULARITY_SYNC_SUCCESS, null
                 )
         );
     }
@@ -42,7 +43,7 @@ public class PlacePopularitySyncController {
         syncService.syncByPlaceId(placeId);
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED
+                        PlacePopularitySyncStatusDictionary.PLACE_POPULARITY_SYNC_SUCCESS, null
                 )
         );
     }
@@ -54,7 +55,7 @@ public class PlacePopularitySyncController {
         syncService.syncAll();
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlacePopularitySync.POPULARITY_SYNCED_FOR_ALL
+                        PlacePopularitySyncStatusDictionary.PLACE_POPULARITY_SYNC_SUCCESS, null
                 )
         );
     }
