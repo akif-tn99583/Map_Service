@@ -1,7 +1,7 @@
 package com.technonext.map_service.controller;
 
 import com.technonext.map_service.common.constant.AppRoutes;
-import com.technonext.map_service.common.constant.MessageConstants;
+import com.technonext.map_service.common.enums.statusdict.PlacePopularityStatusDictionary;
 import com.technonext.map_service.model.common.ApiResponse;
 import com.technonext.map_service.model.common.PaginatedResponse;
 import com.technonext.map_service.model.dto.request.PlaceCreateRequest;
@@ -39,7 +39,7 @@ public class PlacePopularityController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlaceManagement.PLACE_CREATED,
+                        PlacePopularityStatusDictionary.PLACE_POPULARITY_CREATED,
                         placeManagementService.create(request)
                 )
         );
@@ -53,7 +53,7 @@ public class PlacePopularityController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlaceManagement.PLACE_UPDATED,
+                        PlacePopularityStatusDictionary.PLACE_POPULARITY_UPDATED,
                         placeManagementService.update(placeId, request)
                 )
         );
@@ -66,7 +66,7 @@ public class PlacePopularityController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlaceManagement.PLACE_FETCHED,
+                        PlacePopularityStatusDictionary.PLACE_POPULARITY_FETCHED,
                         placeManagementService.getByPlaceId(placeId)
                 )
         );
@@ -80,7 +80,7 @@ public class PlacePopularityController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlaceManagement.PLACE_FETCHED,
+                        PlacePopularityStatusDictionary.PLACE_POPULARITY_FETCHED,
                         placeManagementService.getAll(pageable, query)
                 )
         );
@@ -95,7 +95,7 @@ public class PlacePopularityController {
 
         return ResponseEntity.ok(
                 ApiResponseUtil.success(
-                        MessageConstants.PlaceManagement.PLACE_DELETED,
+                        PlacePopularityStatusDictionary.PLACE_POPULARITY_DELETED,
                         null
                 )
         );
