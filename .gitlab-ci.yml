@@ -2,14 +2,15 @@ default:
   image: docker:stable-git
 
 variables:
+  # Dev var
   CENTRAL_HCR_REGISTRY: '192.168.169.66'
   IMAGE_NAME_DEV: 'dev-map-wrapper-api'
   TAG: '$CI_PIPELINE_IID'
   DEPLOYMENT_FILE: 'map-wrapper-api-deployment.yaml'
 
   # Stage var
-  REGISTRY_STAGE: "192.168.169.66/rideshare-stage"
-  IMAGE_NAME_STAGE: "$REGISTRY_STAGE/map-wrapper-api"
+  REGISTRY_STAGE: '192.168.169.66/rideshare-stage'
+  IMAGE_NAME_STAGE: '$REGISTRY_STAGE/map-wrapper-api'
   DOCKER_DRIVER: overlay2
   TZ: "Asia/Dhaka"
   TRIVY_NO_PROGRESS: "true"
@@ -17,11 +18,16 @@ variables:
   TRIVY_SEVERITY: "HIGH,CRITICAL"
   GIT_STRATEGY: clone
 
+  # New Stage var
+  IMAGE_NAME_STAGING: 'map-wrapper-api'
+
 stages:
   - sonarqube_scan
   - build_dev
   - push_dev
   - update_manifest_dev
+
+  # Stage
   - build_stage
   - push_stage
 
@@ -126,12 +132,11 @@ build_stage:
     - docker login -u $CI_REG_STAGE_USER -p $CI_REG_STAGE_PASSWORD $REGISTRY_STAGE
   script:
     - echo "Building the Docker image..."
-    - ls -larth
-    - docker build --no-cache --build-arg TIMEZONE=$TZ -t $IMAGE_NAME_STAGE:$TAG .
-    - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
-    - docker images | grep -i $TAG
+    - docker build -t $IMAGE_NAME_STAGING:"$TAG" .
+
   tags:
-    - rideshare
+    - px-rideshare-build-server
+
   only:
     - staging
 
@@ -147,14 +152,35 @@ push_stage:
     - build_stage
   script:
     - echo "Pushing the Docker image..."
-    - docker push $IMAGE_NAME_STAGE:$TAG
-    - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
-    - docker rmi $IMAGE_NAME_STAGE:$TAG
+
+    - echo "Logging into HCR for stage"
+    - docker login -u "$CI_REGISTRY_USER_CENTRAL" -p "$CI_REGISTRY_PASSWORD_CENTRAL" $CENTRAL_HCR_REGISTRY
+
+    - echo "Tagging map-wrapper-api image"
+    - docker tag $IMAGE_NAME_STAGING:"$TAG" $CENTRAL_HCR_REGISTRY/rideshare-staging/$IMAGE_NAME_STAGING:"$TAG"
+
+    - echo "Pushing map-wrapper-api image"
+    - docker push $CENTRAL_HCR_REGISTRY/rideshare-staging/$IMAGE_NAME_STAGING:"$TAG"
+
+    - echo "Cleaning up local images"
+    - docker rmi $IMAGE_NAME_STAGING:"$TAG" || true
+    - docker rmi $CENTRAL_HCR_REGISTRY/rideshare-staging/$IMAGE_NAME_STAGING:"$TAG" || true
+
   tags:
-    - rideshare
+    - px-rideshare-build-server
   only:
     - staging
 
+# Update Kubernetes Manifests's image Tag For Stage
+update_manifest_stage_server:
+  stage: update_manifest_stage_server
+  script:
+    - |
+      echo "Setting up SSH Key For Git access"
+      mkdir -p ~/.ssh
+      echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+      chmod 600 ~/.ssh/id_rsa
+      ssh-keyscan -H vcs.technonext.com >> ~/.ssh/known_hosts
 
     # secret-scan:
     #   before_script: []
@@ -177,66 +203,26 @@ push_stage:
 #   tags:
 #     - rideshare
 #   only:
-#     - dev
+#     - staging
 
-#sonarcube_analayis:
-#  before_script: []
-#  stage: sonarcube_scan
-#  image: gradle:8.10.0-jdk21-jammy
-#  variables:
-#    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
-#    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
-#    CI_JOB_USER: "muntakim.idrak"
-#    CI_JOB_TOKEN: "tnglpat-WZz8xY4VrCzve5JXVsmV"
-#
-#  cache:
-#    policy: pull-push
-#    key: "sonar-cache-$CI_JOB_NAME"
-#    paths:
-#      - "${SONAR_USER_HOME}/cache"
-#      - sonar-scanner/
-#
-#  script:
-#   - ./gradlew clean build -x test --no-daemon
-#   - ./gradlew sonar --no-daemon
-#   # - ./gradlew clean assemble sonar --no-daemon
-#  allow_failure: true
-#  tags:
-#    - rideshare
-#  only:
-#    - dev
+# push_stage:
+#   stage: push_stage
+#   before_script:
+#     - echo "Setting up environment..."
+#     - export TZ=$TZ
+#     - date
+#     - echo "$CI_REG_STAGE_USER and $CI_REG_STAGE_PASSWORD $REGISTRY"
+#     - docker login -u $CI_REG_STAGE_USER -p $CI_REG_STAGE_PASSWORD $REGISTRY_STAGE
+#   needs:
+#     - build_stage
+#   script:
+#     - echo "Pushing the Docker image..."
+#     - docker push $IMAGE_NAME_STAGE:$TAG
+#     - docker inspect $IMAGE_NAME_STAGE:$TAG | grep -i created
+#     - docker rmi $IMAGE_NAME_STAGE:$TAG
+#   tags:
+#     - rideshare
+#   only:
+#     - staging
 
-
-#trivy_scan:
-#  stage: security_scan
-#  before_script:
-#  - mkdir -p $TRIVY_CACHE_DIR
-#  - command -v curl || apk add --no-cache curl
-#  - export TRIVY_VERSION=$(curl -s "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/') # Fetch the latest Trivy version
-#  - echo $TRIVY_VERSION
-#  - curl -L https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz | tar -zxvf - # Download and extract Trivy
-#  - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY_DEV
-#  script:
-#    - export TRIVY_CACHE_DIR=$TRIVY_CACHE_DIR
-#    - echo "Running Trivy scan on $IMAGE_NAME_DEV:$TAG..."
-#    - ./trivy clean --scan-cache --cache-dir $TRIVY_CACHE_DIR  # Clear cache to ensure fresh DB
-#    - ./trivy image --download-db-only --no-progress --cache-dir $TRIVY_CACHE_DIR  # Update vulnerability DB
-#    - ls -larth $TRIVY_CACHE_DIR
-#    - ./trivy image --exit-code 0 --no-progress --format template --template "@contrib/gitlab.tpl" --output gl-container-scanning-report.json --severity $TRIVY_SEVERITY --cache-dir $TRIVY_CACHE_DIR $IMAGE_NAME_DEV:$TAG  # Generate report
-#    - cat gl-container-scanning-report.json
-#    - ./trivy image --exit-code 1 --no-progress --severity $TRIVY_SEVERITY --cache-dir CRITICAL $IMAGE_NAME_DEV:$TAG  # Fail on CRITICAL vulnerabilities
-#  cache:
-#    paths:
-#      - $TRIVY_CACHE_DIR  # Cache Trivy DB for faster scans
-#  artifacts:
-#    expire_in: 3 days
-#    when: always
-#    reports:
-#      container_scanning: gl-container-scanning-report.json  # Store report as artifact
-#  needs:
-#    - build_image_dev  # Depends on build job
-#  tags:
-#    - rideshare
-#  allow_failure: true  # Allow pipeline to continue even if scan fails (optional)
-#  only:
-#    - dev
+    
