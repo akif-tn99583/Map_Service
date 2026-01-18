@@ -45,8 +45,8 @@ public class TripSearchRequestDTO {
     @JsonProperty("trip_details")
     private TripDetails tripDetails;
 
-    @JsonProperty("city")
-    private CityResponseDTO city;
+//    @JsonProperty("city")
+//    private CityResponseDTO city;
 
 
     @Data
