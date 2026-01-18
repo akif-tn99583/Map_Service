@@ -27,4 +27,7 @@ public class LocationDTO extends LatLng {
     @JsonProperty("accuracy")
     private String accuracy;
 
+    @JsonProperty("geocode_name")
+    private String geocodeName;
+
 }
