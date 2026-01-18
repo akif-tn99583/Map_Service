@@ -1,5 +1,6 @@
 package com.technonext.map_service.model.tripFinderDtos;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -14,6 +15,7 @@ import java.util.UUID;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TripSearchRequestDTO {
 
     @JsonProperty("trip_search_id")
@@ -43,13 +45,14 @@ public class TripSearchRequestDTO {
     @JsonProperty("trip_details")
     private TripDetails tripDetails;
 
-    @JsonProperty("city")
-    private CityResponseDTO city;
+//    @JsonProperty("city")
+//    private CityResponseDTO city;
 
 
     @Data
     @AllArgsConstructor
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class TripDetails {
 
         @JsonProperty("passenger_type")

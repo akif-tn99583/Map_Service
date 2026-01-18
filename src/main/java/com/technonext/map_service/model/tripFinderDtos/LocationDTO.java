@@ -1,5 +1,6 @@
 package com.technonext.map_service.model.tripFinderDtos;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
@@ -8,6 +9,7 @@ import lombok.*;
 @NoArgsConstructor
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LocationDTO extends LatLng {
 
     @JsonProperty("place_id")
@@ -24,5 +26,8 @@ public class LocationDTO extends LatLng {
 
     @JsonProperty("accuracy")
     private String accuracy;
+
+    @JsonProperty("geocode_name")
+    private String geocodeName;
 
 }
