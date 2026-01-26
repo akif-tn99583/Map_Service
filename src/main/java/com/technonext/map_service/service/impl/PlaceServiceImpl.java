@@ -96,7 +96,7 @@ public class PlaceServiceImpl implements PlaceService {
 
     private LocationMarker getLocationMarker(Place place) {
         return LocationMarker.builder()
-                .placeId(place.getId())
+                .placeId(place.getPlaceId())
                 .lat(place.getLocation().getLat())
                 .lng(place.getLocation().getLon())
                 .category(place.getCategories())

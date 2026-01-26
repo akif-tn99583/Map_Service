@@ -25,10 +25,10 @@ public class Place {
     @Id
     private String id;
 
-    @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
+    @Field(type = FieldType.Date, format = {DateFormat.date_time, DateFormat.epoch_millis})
     private Instant createdAt;
 
-    @Field(type = FieldType.Date, format = {DateFormat.date_hour_minute_second})
+    @Field(type = FieldType.Date, format = {DateFormat.date_time, DateFormat.epoch_millis})
     private Instant updatedAt;
 
     @Field(type = FieldType.Text)
