@@ -38,3 +38,8 @@ out/
 
 ### Environment ###
 .env
+
+
+### Documentaions ###
+documentation.md
+documentation.docx

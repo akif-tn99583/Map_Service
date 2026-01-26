@@ -92,9 +92,9 @@ public class ElasticSearchConfig {
     }
 
     @Bean
-    public ElasticsearchClient elasticsearchClient(RestClient restClient, ObjectMapper objectMapper) {
-        JacksonJsonpMapper jsonpMapper = new JacksonJsonpMapper(objectMapper);
-        ElasticsearchTransport transport = new RestClientTransport(restClient, jsonpMapper);
+    public ElasticsearchClient elasticsearchClient(RestClient restClient,  @org.springframework.beans.factory.annotation.Qualifier("camelCaseObjectMapper") ObjectMapper objectMapper) {
+        JacksonJsonpMapper jsonMapper = new JacksonJsonpMapper(objectMapper);
+        ElasticsearchTransport transport = new RestClientTransport(restClient, jsonMapper);
         return new ElasticsearchClient(transport);
     }
 

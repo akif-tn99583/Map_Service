@@ -87,7 +87,7 @@ spring:
     username: ${SPRING_CASSANDRA_USERNAME:}
     password: ${SPRING_CASSANDRA_PASSWORD:}
     keyspace-name: ${SPRING_CASSANDRA_KEYSPACE:map_keyspace}
-    local-datacenter: datacenter1
+    local-datacenter: ${SPRING_CASSANDRA_DATACENTER:datacenter1}
     schema-action: CREATE_IF_NOT_EXISTS
     request:
       timeout: 5s
