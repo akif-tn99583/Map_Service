@@ -11,6 +11,7 @@ import com.technonext.map_service.repository.cassandra.MapLocationsRepository;
 import com.technonext.map_service.repository.projections.MapLocationPartitionProjection;
 import com.technonext.map_service.service.DataManagementService;
 import com.technonext.map_service.util.DateTimeUtils;
+import com.technonext.map_service.util.WinnerDeduper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -38,6 +40,36 @@ public class DataManagementServiceImpl implements DataManagementService {
 
     @Value("${jobs.place-migration.data-size:#{100}}")
     private int chunkSize;
+
+    private static final Comparator<MapLocation> MAP_LOCATION_WINNER =
+            Comparator
+                    .comparing(MapLocation::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()
+                    .thenComparing(MapLocation::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()
+                    .thenComparingInt(DataManagementServiceImpl::completenessScore).reversed()
+                    .thenComparingLong(MapLocation::getWeekOfYear)
+                    .thenComparingInt(MapLocation::getShard)
+                    .thenComparing(MapLocation::getH3CellIndex, Comparator.nullsLast(String::compareTo))
+                    .thenComparing(MapLocation::getNormalizedLatLong, Comparator.nullsLast(String::compareTo))
+                    .thenComparing(MapLocation::getSource, Comparator.nullsLast(String::compareTo));
+
+
+    private static int completenessScore(MapLocation m) {
+        int score = 0;
+        if (m.getName() != null && !m.getName().isBlank()) score += 3;
+        if (m.getAddress() != null && !m.getAddress().isBlank()) score += 2;
+        if (m.getCategories() != null && !m.getCategories().isEmpty()) score += 2;
+        if (m.getLanguage() != null && !m.getLanguage().isBlank()) score += 1;
+        return score;
+    }
+
+    private static String placeKey(MapLocation m) {
+        String k = m.getGivenPlaceId();
+        if (k == null) return null;
+        k = k.trim();
+        return k.isEmpty() ? null : k;
+    }
+    private final WinnerDeduper<MapLocation, String> mapLocationDeduper =
+            new WinnerDeduper<>(DataManagementServiceImpl::placeKey, MAP_LOCATION_WINNER);
 
     @Override
     public void migrateMapLocationsToElasticAsync() {
@@ -138,7 +170,10 @@ public class DataManagementServiceImpl implements DataManagementService {
             do {
                 page = mapLocationsProvider.apply(pageable, i);
                 if (!page.isEmpty()) {
-                    placesKafkaProduceHelper.producePlacesKafkaMessage(page.getContent());
+                    List<MapLocation> deduped = mapLocationDeduper.dedupe(page.getContent());
+                    if (!deduped.isEmpty()) {
+                        placesKafkaProduceHelper.producePlacesKafkaMessage(deduped);
+                    }
                 }
                 if (page.hasNext()) {
                     pageable = page.nextPageable();
@@ -177,4 +212,6 @@ public class DataManagementServiceImpl implements DataManagementService {
         migrationTask.setStatus(TaskStatus.COMPLETED);
         migrationTaskRepository.save(migrationTask);
     }
+
+
 }
