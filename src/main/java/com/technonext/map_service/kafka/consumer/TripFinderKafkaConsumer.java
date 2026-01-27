@@ -47,7 +47,9 @@ public class TripFinderKafkaConsumer {
                 .lng(locationDTO.getLng())
                 .name(StringUtils.isNotBlank(locationDTO.getGeocodeName()) ? locationDTO.getGeocodeName() : locationDTO.getAddress())
                 .address(locationDTO.getAddress())
-                .category(List.of(PlaceCategory.valueOf(locationDTO.getCategory().name())))
+                .category(locationDTO.getCategory() == null
+                        ? List.of()
+                        : List.of(PlaceCategory.valueOf(locationDTO.getCategory().name())))
                 .source(PlaceSource.valueOf(locationDTO.getSource().name()))
                 .build();
     }
