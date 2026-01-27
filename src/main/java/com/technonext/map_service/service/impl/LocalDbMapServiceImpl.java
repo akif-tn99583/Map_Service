@@ -66,7 +66,7 @@ public class LocalDbMapServiceImpl implements LocalMapService {
                 .updatedAt(creationTime)
                 .h3CellIndex(h3Service.getCellIndexFromLatLon(marker.getLat(), marker.getLng()))
                 .weekOfYear(DateTimeUtils.getWeekOfYearPartitionValue(creationTime))
-                .shard(placeId.hashCode() % ApplicationConstants.CASSANDRA_SHARD_COUNT)
+                .shard(Math.floorMod(placeId.hashCode(), ApplicationConstants.CASSANDRA_SHARD_COUNT) )
                 .name(marker.getName())
                 .build();
     }
