@@ -14,6 +14,7 @@ import com.technonext.map_service.util.DateTimeUtils;
 import com.technonext.map_service.util.WinnerDeduper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -41,35 +42,32 @@ public class DataManagementServiceImpl implements DataManagementService {
     @Value("${jobs.place-migration.data-size:#{100}}")
     private int chunkSize;
 
-    private static final Comparator<MapLocation> MAP_LOCATION_WINNER =
+    private final Comparator<MapLocation> MAP_LOCATION_WINNER =
             Comparator
                     .comparing(MapLocation::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()
                     .thenComparing(MapLocation::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()
-                    .thenComparingInt(DataManagementServiceImpl::completenessScore).reversed()
+                    .thenComparingInt(this::completenessScore).reversed()
                     .thenComparingLong(MapLocation::getWeekOfYear)
                     .thenComparingInt(MapLocation::getShard)
                     .thenComparing(MapLocation::getH3CellIndex, Comparator.nullsLast(String::compareTo))
                     .thenComparing(MapLocation::getNormalizedLatLong, Comparator.nullsLast(String::compareTo))
                     .thenComparing(MapLocation::getSource, Comparator.nullsLast(String::compareTo));
 
+    private final WinnerDeduper<MapLocation, String> mapLocationDeduper = new WinnerDeduper<>(this::placeKey, MAP_LOCATION_WINNER);
 
-    private static int completenessScore(MapLocation m) {
+
+    private int completenessScore(MapLocation mapLocation) {
         int score = 0;
-        if (m.getName() != null && !m.getName().isBlank()) score += 3;
-        if (m.getAddress() != null && !m.getAddress().isBlank()) score += 2;
-        if (m.getCategories() != null && !m.getCategories().isEmpty()) score += 2;
-        if (m.getLanguage() != null && !m.getLanguage().isBlank()) score += 1;
+        if (mapLocation.getName() != null && !mapLocation.getName().isBlank()) score += 3;
+        if (mapLocation.getAddress() != null && !mapLocation.getAddress().isBlank()) score += 2;
+        if (mapLocation.getCategories() != null && !mapLocation.getCategories().isEmpty()) score += 2;
+        if (mapLocation.getLanguage() != null && !mapLocation.getLanguage().isBlank()) score += 1;
         return score;
     }
 
-    private static String placeKey(MapLocation m) {
-        String k = m.getGivenPlaceId();
-        if (k == null) return null;
-        k = k.trim();
-        return k.isEmpty() ? null : k;
+    private String placeKey(MapLocation mapLocation) {
+        return StringUtils.defaultIfBlank(mapLocation.getGivenPlaceId(), null);
     }
-    private final WinnerDeduper<MapLocation, String> mapLocationDeduper =
-            new WinnerDeduper<>(DataManagementServiceImpl::placeKey, MAP_LOCATION_WINNER);
 
     @Override
     public void migrateMapLocationsToElasticAsync() {
