@@ -21,8 +21,8 @@ map-service:
 
 map:
   tn-maps:
-    reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:false}
-    geocode: ${MAP_TN_GEOCODE:false}
+    reverse-geocode: ${MAP_TN_REVERSE_GEOCODE:true}
+    geocode: ${MAP_TN_GEOCODE:true}
     directions: ${MAP_TN_DIRECTIONS:true}
   google-maps:
     reverse-geocode: ${MAP_GOOGLE_REVERSE_GEOCODE:true}
